@@ -164,7 +164,8 @@ export function CampusMapView({
   // The zoom as screen pixels per map unit, updated when a gesture ends: labels and outlines are
   // drawn at one size on screen from it (they grow with a pinch, then settle).
   const [zoomScale, setZoomScale] = useState(initialTransform?.scale ?? 1);
-  const unitPx = (baseWidth / CAMPUS_VIEWBOX.width) * zoomScale;
+  // The page pre-rendered at build time has no window (width 0): fall back to 1 rather than divide by 0.
+  const unitPx = (baseWidth / CAMPUS_VIEWBOX.width) * zoomScale || 1;
   const baseHeight = baseSize.height;
   const containerWidth = containerSize.width;
   const containerHeight = containerSize.height;
