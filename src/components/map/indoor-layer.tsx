@@ -17,14 +17,14 @@ const OBJECT_RADIUS = 0.45;
 const GATE_WIDTH = 0.3;
 
 /**
- * Room colors by type. Ordinary rooms are a quiet gray so the plan reads calmly; color is saved for
- * what people look for: restrooms (men blue, women pink, all-gender teal), stairs violet, elevators
- * orange, and pillars or filled-in walls in a warm stone.
+ * Room colors by type. Ordinary rooms are a muted sand, calm but not gray, and a hue none of the
+ * others use: restrooms (men blue, women pink, all-gender teal), stairs violet, elevators orange,
+ * and pillars or filled-in walls in a warm stone.
  */
 const ROOM_COLORS = {
   light: {
-    room: '#8C96A5',
-    label: '#3F4652',
+    room: '#A8824A',
+    label: '#5A4420',
     'restroom-men': '#2563EB',
     'restroom-women': '#DB2777',
     'restroom-all': '#0D9488',
@@ -33,8 +33,8 @@ const ROOM_COLORS = {
     solid: '#78716C',
   },
   dark: {
-    room: '#7D8796',
-    label: '#C9CFD8',
+    room: '#D2B07A',
+    label: '#EAD8B8',
     'restroom-men': '#60A5FA',
     'restroom-women': '#F472B6',
     'restroom-all': '#2DD4BF',
@@ -173,7 +173,7 @@ export function IndoorLayer({ poiId, level, highlightRooms, onPressRoom }: Indoo
             key={`room-${index}`}
             points={toAttr(room.ring)}
             fill={color}
-            fillOpacity={highlighted ? 0.18 : room.use ? 0.2 : 0.07}
+            fillOpacity={highlighted ? 0.18 : room.use ? 0.2 : 0.16}
             stroke={color}
             strokeWidth={highlighted ? WALL_WIDTH * 2 : WALL_WIDTH}
             strokeLinejoin="round"
