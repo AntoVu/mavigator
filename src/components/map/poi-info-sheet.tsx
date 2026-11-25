@@ -7,7 +7,9 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { BuildingPreview } from '@/components/map/building-preview';
 import { FloorPicker } from '@/components/map/floor-picker';
+import { IndoorLoading } from '@/components/map/indoor-loading';
 import { IndoorMapView } from '@/components/map/indoor-map-view';
+import { useCategoryColors } from '@/components/map/poi-marker';
 import { UnmappedFloorNotice } from '@/components/map/unmapped-floor-notice';
 import {
   REPORT_ENDPOINT,
@@ -23,6 +25,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { showAlert } from '@/components/ui/alert';
 import { Chip } from '@/components/ui/chip';
+import { Icon } from '@/components/ui/icon';
 import { RIPPLE } from '@/components/ui/ripple';
 import { POI_CATEGORY_LABELS } from '@/constants/poi-categories';
 import { withOpacity } from '@/constants/schedule';
@@ -101,6 +104,7 @@ function PoiInfo({
   const [room, setRoom] = useState<string | null>(null);
   const routable = room ? findRoomNode(graph, poi.id, room) !== null : false;
   const theme = useTheme();
+  const categoryColors = useCategoryColors();
   const { height: screenHeight } = useWindowDimensions();
   // Report a problem: what's wrong, where it is (a spot tapped on this floor) and an optional note.
   const [report, setReport] = useState<{ kind?: ReportKind; at?: Coordinate; note: string } | null>(null);
@@ -156,9 +160,7 @@ function PoiInfo({
       <View pointerEvents="box-none" style={styles.previewArea}>
         <ThemedView type="backgroundElement" style={styles.card}>
           {inside && !ready ? (
-            <ThemedText type="small" style={styles.loading}>
-              Loading the indoor map…
-            </ThemedText>
+            <IndoorLoading poi={poi} />
           ) : inside ? (
             <View style={styles.inside}>
               <IndoorMapView
@@ -213,10 +215,13 @@ function PoiInfo({
                 </ThemedText>
                 <OutlineButton label="Report" tone="quiet" accessibilityLabel="Report a problem" onPress={startReport} />
               </View>
-              <ThemedText type="small" themeColor="textSecondary">
-                {POI_CATEGORY_LABELS[poi.category]}
-                {poi.abbreviation ? ` · ${poi.abbreviation}` : ''}
-              </ThemedText>
+              <View style={styles.categoryRow}>
+                <Icon name={poi.category} color={categoryColors[poi.category]} size={16} />
+                <ThemedText type="small" themeColor="textSecondary">
+                  {POI_CATEGORY_LABELS[poi.category]}
+                  {poi.abbreviation ? ` · ${poi.abbreviation}` : ''}
+                </ThemedText>
+              </View>
               {aliasNames.length ? (
                 <ThemedText type="small" themeColor="textSecondary">
                   Also called {aliasNames.join(', ')}
@@ -399,7 +404,6 @@ const styles = StyleSheet.create({
   floorPicker: { top: Spacing.two, right: Spacing.two },
   // Top left, clear of the floor picker.
   notice: { top: Spacing.two, left: Spacing.two, right: 64 },
-  loading: { textAlign: 'center' },
   sheet: {
     borderTopLeftRadius: Spacing.four,
     borderTopRightRadius: Spacing.four,
@@ -409,6 +413,7 @@ const styles = StyleSheet.create({
   sheetScroll: { flexGrow: 0 },
   sheetBody: { padding: Spacing.four, gap: Spacing.two },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  categoryRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { flex: 1 },
   // Outside, Inside and the destination on one row; wraps only on a very narrow screen.
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginTop: Spacing.one },

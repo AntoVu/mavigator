@@ -9,9 +9,9 @@ import type { PointOfInterest } from '@/types/map';
  */
 export const CAMPUS_POIS: PointOfInterest[] = [
   {
-    id: 'academic-uta-bookstore',
+    id: 'student-uta-bookstore',
     name: 'UTA Bookstore',
-    category: 'academic',
+    category: 'student',
     buildingCode: 'BS',
     coordinate: { lat: 32.733386, lng: -97.109456 },
     footprints: [
@@ -221,9 +221,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'academic-university-center',
+    id: 'student-university-center',
     name: 'University Center',
-    category: 'academic',
+    category: 'student',
     abbreviation: 'UC',
     buildingCode: 'UC',
     coordinate: { lat: 32.731604, lng: -97.111171 },
@@ -376,9 +376,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'academic-health-center',
+    id: 'student-health-center',
     name: 'Health Center',
-    category: 'academic',
+    category: 'student',
     buildingCode: '609',
     coordinate: { lat: 32.73046, lng: -97.110786 },
     footprints: [
@@ -394,9 +394,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'academic-thermal-energy-plant',
+    id: 'administration-thermal-energy-plant',
     name: 'Thermal Energy Plant',
-    category: 'academic',
+    category: 'administration',
     buildingCode: '665',
     coordinate: { lat: 32.730555, lng: -97.110234 },
     footprints: [
@@ -459,9 +459,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'misc-college-park-center',
+    id: 'outdoor-college-park-center',
     name: 'College Park Center',
-    category: 'misc',
+    category: 'outdoor',
     coordinate: { lat: 32.730409, lng: -97.108126 },
     footprints: [
       [
@@ -653,7 +653,7 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     id: 'academic-carlisle-hall',
     name: 'Carlisle Hall',
     category: 'academic',
-    abbreviation: 'CAH',
+    abbreviation: 'CARH',
     buildingCode: '626',
     coordinate: { lat: 32.730678, lng: -97.112543 },
     footprints: [
@@ -670,6 +670,7 @@ export const CAMPUS_POIS: PointOfInterest[] = [
         { lat: 32.730763, lng: -97.11245 },
         { lat: 32.730732, lng: -97.112451 },
         { lat: 32.730721, lng: -97.112307 },
+        { lat: 32.7307, lng: -97.112308 },
       ],
     ],
   },
@@ -1243,9 +1244,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'academic-maverick-activities-center',
+    id: 'outdoor-maverick-activities-center',
     name: 'Maverick Activities Center',
-    category: 'academic',
+    category: 'outdoor',
     abbreviation: 'MAC',
     coordinate: { lat: 32.731939, lng: -97.117487 },
     footprints: [
@@ -1537,9 +1538,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'academic-swift-center',
+    id: 'administration-swift-center',
     name: 'Swift Center',
-    category: 'academic',
+    category: 'administration',
     coordinate: { lat: 32.733801, lng: -97.121063 },
     labelAt: { lat: 32.733978, lng: -97.120887 },
     footprints: [
@@ -1593,9 +1594,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'misc-tennis-center',
+    id: 'outdoor-tennis-center',
     name: 'Tennis Center',
-    category: 'misc',
+    category: 'outdoor',
     coordinate: { lat: 32.731863, lng: -97.119857 },
     footprints: [
       [
@@ -2319,9 +2320,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'academic-military-and-veteran-services',
+    id: 'administration-military-and-veteran-services',
     name: 'Military and Veteran Services',
-    category: 'academic',
+    category: 'administration',
     coordinate: { lat: 32.733875, lng: -97.122037 },
     footprints: [
       [
@@ -2372,9 +2373,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'academic-environmental-health-and-safety',
+    id: 'administration-environmental-health-and-safety',
     name: 'Environmental Health and Safety',
-    category: 'academic',
+    category: 'administration',
     abbreviation: 'EHS',
     coordinate: { lat: 32.732296, lng: -97.122063 },
     labelAt: { lat: 32.732181, lng: -97.122027 },
@@ -2409,9 +2410,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'misc-maverick-place',
+    id: 'apartment-maverick-place',
     name: 'Maverick Place',
-    category: 'misc',
+    category: 'apartment',
     coordinate: { lat: 32.723796, lng: -97.119736 },
     footprints: [
       [
@@ -2442,9 +2443,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'outdoor-facilities-management-complex',
+    id: 'administration-facilities-management-complex',
     name: 'Facilities Management Complex',
-    category: 'outdoor',
+    category: 'administration',
     coordinate: { lat: 32.726685, lng: -97.125034 },
     labelAt: { lat: 32.726448, lng: -97.125196 },
     footprints: [
@@ -2521,9 +2522,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'academic-wetsel-building',
+    id: 'administration-wetsel-building',
     name: 'Wetsel Building',
-    category: 'academic',
+    category: 'administration',
     coordinate: { lat: 32.726726, lng: -97.125952 },
     footprints: [
       [
@@ -2538,9 +2539,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'academic-library-collections-depository',
+    id: 'administration-library-collections-depository',
     name: 'Library Collections Depository',
-    category: 'academic',
+    category: 'administration',
     abbreviation: 'LCD',
     coordinate: { lat: 32.727778, lng: -97.124146 },
     footprints: [
@@ -2589,9 +2590,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'academic-parking-and-transportation-services',
+    id: 'administration-parking-and-transportation-services',
     name: 'Parking and Transportation Services',
-    category: 'academic',
+    category: 'administration',
     coordinate: { lat: 32.729447, lng: -97.124423 },
     footprints: [
       [
@@ -2606,9 +2607,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'academic-tri-pre-college-programs',
+    id: 'administration-tri-pre-college-programs',
     name: 'Tri Pre College Programs',
-    category: 'academic',
+    category: 'administration',
     coordinate: { lat: 32.730503, lng: -97.12452 },
     labelAt: { lat: 32.730472, lng: -97.124432 },
     footprints: [
@@ -2795,9 +2796,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'misc-the-commons',
+    id: 'student-the-commons',
     name: 'The Commons',
-    category: 'misc',
+    category: 'student',
     coordinate: { lat: 32.732776, lng: -97.117069 },
     footprints: [
       [
@@ -2857,9 +2858,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'academic-transforming-lives-child-development-center',
+    id: 'administration-transforming-lives-child-development-center',
     name: 'Transforming Lives Child Development Center',
-    category: 'academic',
+    category: 'administration',
     coordinate: { lat: 32.733786, lng: -97.122859 },
     footprints: [
       [
@@ -2880,32 +2881,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'academic-fbca-student-center',
-    name: 'FBCA Student Center',
-    category: 'academic',
-    coordinate: { lat: 32.733291, lng: -97.108396 },
-    footprints: [
-      [
-        { lat: 32.733178, lng: -97.108559 },
-        { lat: 32.733178, lng: -97.108537 },
-        { lat: 32.733122, lng: -97.108537 },
-        { lat: 32.73312, lng: -97.108317 },
-        { lat: 32.733133, lng: -97.108297 },
-        { lat: 32.733119, lng: -97.108298 },
-        { lat: 32.733119, lng: -97.108238 },
-        { lat: 32.733457, lng: -97.108234 },
-        { lat: 32.733461, lng: -97.108535 },
-        { lat: 32.73341, lng: -97.108536 },
-        { lat: 32.73341, lng: -97.108559 },
-        { lat: 32.733366, lng: -97.108569 },
-        { lat: 32.733178, lng: -97.108559 },
-      ],
-    ],
-  },
-  {
-    id: 'academic-starbucks',
+    id: 'student-starbucks',
     name: 'Starbucks',
-    category: 'academic',
+    category: 'student',
     coordinate: { lat: 32.733358, lng: -97.109245 },
     footprints: [
       [
@@ -2991,9 +2969,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'academic-uta-information',
+    id: 'administration-uta-information',
     name: 'UTA Information',
-    category: 'academic',
+    category: 'administration',
     coordinate: { lat: 32.729069, lng: -97.116407 },
     footprints: [
       [
@@ -3048,9 +3026,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'academic-uta-bike-barn',
+    id: 'administration-uta-bike-barn',
     name: 'UTA Bike Barn',
-    category: 'academic',
+    category: 'administration',
     coordinate: { lat: 32.726196, lng: -97.109196 },
     footprints: [
       [
@@ -3098,9 +3076,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'misc-engineering-research-south-c',
+    id: 'academic-engineering-research-south-c',
     name: 'Engineering Research South C',
-    category: 'misc',
+    category: 'academic',
     coordinate: { lat: 32.727952, lng: -97.107319 },
     footprints: [
       [
@@ -3112,9 +3090,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'misc-engineering-research-south-b',
+    id: 'academic-engineering-research-south-b',
     name: 'Engineering Research South B',
-    category: 'misc',
+    category: 'academic',
     coordinate: { lat: 32.727964, lng: -97.106944 },
     footprints: [
       [
@@ -3126,9 +3104,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'misc-engineering-research-south-a',
+    id: 'academic-engineering-research-south-a',
     name: 'Engineering Research South A',
-    category: 'misc',
+    category: 'academic',
     coordinate: { lat: 32.727837, lng: -97.106693 },
     footprints: [
       [
@@ -3194,9 +3172,9 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     ],
   },
   {
-    id: 'misc-the-arlie',
+    id: 'apartment-the-arlie',
     name: 'The Arlie',
-    category: 'misc',
+    category: 'apartment',
     coordinate: { lat: 32.736189, lng: -97.117206 },
     footprints: [
       [

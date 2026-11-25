@@ -1,7 +1,7 @@
 {
  "version": 1,
  "buildings": {
-  "academic-thermal-energy-plant": {
+  "administration-thermal-energy-plant": {
    "floors": ["1","2"],
    "hallways": [
     {

@@ -3,7 +3,8 @@ import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { overlaySurface } from '@/components/map/map-legend';
 import { OverlayChip } from '@/components/map/map-overlays';
-import { Icon } from '@/components/ui/icon';
+import { useCategoryColors } from '@/components/map/poi-marker';
+import { Icon, type IconName } from '@/components/ui/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { parseRoomQuery, searchBuildings } from '@/data/buildings';
@@ -123,6 +124,7 @@ export function MapSearch({ onPickBuilding, onPickRoom, onPickAmenity, onShowAme
         <View style={[styles.results, overlaySurface(theme)]}>
           {room ? (
             <Result
+              icon={room.building.category}
               title={`Route to ${room.building.abbreviation ?? room.building.name} ${room.room}`}
               detail={room.building.name}
               onPress={() => {
@@ -134,6 +136,7 @@ export function MapSearch({ onPickBuilding, onPickRoom, onPickAmenity, onShowAme
           {found.map((amenity) => (
             <Result
               key={amenity.id}
+              icon="misc"
               title={`Nearest ${amenity.label.toLowerCase()}`}
               detail="From your starting point"
               onPress={() => {
@@ -150,6 +153,7 @@ export function MapSearch({ onPickBuilding, onPickRoom, onPickAmenity, onShowAme
           {results.map((building) => (
             <Result
               key={building.id}
+              icon={building.category}
               title={building.name}
               detail={building.description}
               onPress={() => {
@@ -169,20 +173,24 @@ export function MapSearch({ onPickBuilding, onPickRoom, onPickAmenity, onShowAme
   );
 }
 
-function Result({ title, detail, onPress }: { title: string; detail?: string; onPress: () => void }) {
+/** A result row, led by its kind's icon in the kind's color (a building's category, or a pin). */
+function Result({ title, detail, icon, onPress }: { title: string; detail?: string; icon: IconName; onPress: () => void }) {
+  const theme = useTheme();
+  const categoryColors = useCategoryColors();
+  const color = icon in categoryColors && icon !== 'misc' ? categoryColors[icon as keyof typeof categoryColors] : theme.textSecondary;
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={styles.row}>
-      <ThemedText type="smallBold" numberOfLines={1}>
-        {title}
-      </ThemedText>
-      {detail ? (
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {detail}
+    <Pressable accessibilityRole="button" onPress={onPress} style={[styles.row, styles.resultRow]}>
+      <Icon name={icon} color={color} size={20} />
+      <View style={styles.resultText}>
+        <ThemedText type="smallBold" numberOfLines={1}>
+          {title}
         </ThemedText>
-      ) : null}
+        {detail ? (
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {detail}
+          </ThemedText>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
@@ -214,4 +222,6 @@ const styles = StyleSheet.create({
   input: { flex: 1, fontSize: 16, paddingVertical: Spacing.two + 2 },
   results: { marginTop: Spacing.two, borderRadius: 16, paddingVertical: Spacing.one },
   row: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  resultRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  resultText: { flex: 1 },
 });

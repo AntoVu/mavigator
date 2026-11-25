@@ -28,6 +28,7 @@ export type LotEdit = ShapeOverride & { id?: string; label?: string; hidden?: bo
 
 export const TRACED_KINDS = [
   'academic',
+  'student',
   'administration',
   'misc',
   'outdoor',
@@ -65,7 +66,7 @@ export type MapEdits = {
 
 export const EMPTY_EDITS: MapEdits = { version: 1, osm: { buildings: {}, lots: {} }, traced: [] };
 
-const CLOSED_KINDS: readonly TracedKind[] = ['academic', 'administration', 'misc', 'outdoor', 'greek', 'residence', 'apartment', 'lot'];
+const CLOSED_KINDS: readonly TracedKind[] = ['academic', 'student', 'administration', 'misc', 'outdoor', 'greek', 'residence', 'apartment', 'lot'];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -248,6 +249,7 @@ export function tracedFeatures(traced: TracedFeature[]) {
     const name = feature.name.trim();
     switch (feature.kind) {
       case 'academic':
+      case 'student':
       case 'administration':
       case 'misc':
       case 'outdoor':

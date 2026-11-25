@@ -2,19 +2,45 @@ import { Circle, G, Text as SvgText, TSpan } from 'react-native-svg';
 
 import { labelHalo } from '@/components/map/label-halo';
 
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import type { PoiCategory, PointOfInterest } from '@/types/map';
 
-// Simple distinct colors per category kept plain on purpose (see MapLegend).
-export const POI_CATEGORY_COLORS: Record<PoiCategory, string> = {
-  academic: '#3C87F7',
-  administration: '#8B5CF6',
-  misc: '#0891B2',
-  outdoor: '#65A30D',
-  greek: '#DB2777',
-  residence: '#2FB380',
-  apartment: '#F2994A',
+/**
+ * Building colors, each with a meaning, and kept off the colors the app already uses for something
+ * else (blue: you and buttons; green and red: a route's ends; amber: crowds).
+ * Academic is ink indigo (learning, the most common, so the calmest), student life UTA orange
+ * (where people gather), athletics and recreation teal (turf and pools), offices and services slate
+ * (official business), homes one rose family (residence halls raspberry, Greek houses plum, apartments
+ * mauve), and anything else stone. Light shades reach 4.5:1 on the light map, dark ones on the dark.
+ */
+export const POI_CATEGORY_COLORS: Record<'light' | 'dark', Record<PoiCategory, string>> = {
+  light: {
+    academic: '#3B4CB8',
+    student: '#B8470B',
+    administration: '#4A5668',
+    outdoor: '#0B7268',
+    misc: '#6E6760',
+    residence: '#B0245A',
+    greek: '#8A2A9E',
+    apartment: '#8F4A6E',
+  },
+  dark: {
+    academic: '#A9B6FF',
+    student: '#FF9A55',
+    administration: '#A9B4C4',
+    outdoor: '#3CD3C0',
+    misc: '#A9A29B',
+    residence: '#FF85B0',
+    greek: '#E39BF2',
+    apartment: '#E2A6C6',
+  },
 };
+
+/** The category colors for the current theme. */
+export function useCategoryColors(): Record<PoiCategory, string> {
+  return POI_CATEGORY_COLORS[useColorScheme() === 'dark' ? 'dark' : 'light'];
+}
 
 type PoiMarkerProps = {
   poi: PointOfInterest;
@@ -43,6 +69,7 @@ type PoiMarkerProps = {
 // label won the spot at this zoom.
 export function PoiMarker({ poi, x, y, onPress, muted = false, showDot = true, unitPx, lines, fontPx }: PoiMarkerProps) {
   const theme = useTheme();
+  const categoryColors = useCategoryColors();
   const fontSize = fontPx / unitPx;
   const lineHeight = fontSize * 1.15;
   // The block of lines is centered on the point (or sits under the dot).
@@ -55,7 +82,7 @@ export function PoiMarker({ poi, x, y, onPress, muted = false, showDot = true, u
           cx={x}
           cy={y}
           r={4 / unitPx}
-          fill={muted ? theme.textSecondary : POI_CATEGORY_COLORS[poi.category]}
+          fill={muted ? theme.textSecondary : categoryColors[poi.category]}
         />
       )}
       {lines ? (

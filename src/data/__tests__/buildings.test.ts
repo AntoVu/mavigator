@@ -41,7 +41,7 @@ describe('buildingLabel', () => {
 
 describe('classBuildingOptions', () => {
   const options = classBuildingOptions();
-  const RANK = ['academic', 'administration', 'misc', 'outdoor', 'greek', 'residence', 'apartment'];
+  const RANK = ['academic', 'student', 'administration', 'outdoor', 'misc', 'greek', 'residence', 'apartment'];
 
   it('offers every building on the map, since a class can meet anywhere', () => {
     expect(options).toHaveLength(CAMPUS_POIS.length);
@@ -50,7 +50,7 @@ describe('classBuildingOptions', () => {
 
   // Classrooms first, then administration, then everything else, so the likely answer is at
   // the top of a list that now holds every building.
-  it('lists academic, then administration, then misc, then homes, each by name', () => {
+  it('lists academic, student life, offices, athletics, other, then homes, each by name', () => {
     const ranks = options.map((option) => RANK.indexOf(option.category));
     expect(ranks.every((rank) => rank >= 0)).toBe(true);
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b));

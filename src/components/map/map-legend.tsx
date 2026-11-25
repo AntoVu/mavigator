@@ -1,7 +1,8 @@
 import { Children, isValidElement, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { POI_CATEGORY_COLORS } from '@/components/map/poi-marker';
+import { useCategoryColors } from '@/components/map/poi-marker';
+import { Icon, type IconName } from '@/components/ui/icon';
 import { POI_CATEGORY_LABELS, POI_CATEGORY_ORDER } from '@/constants/poi-categories';
 import { CAMPUS_POIS } from '@/data/campus-pois';
 import { useTheme } from '@/hooks/use-theme';
@@ -67,12 +68,13 @@ export function LegendBox({ children }: { children: ReactNode }) {
   );
 }
 
-export function LegendRow({ color, label }: { color: string; label: string }) {
+/** One legend line: an icon in the color when the kind has one, else a plain swatch. */
+export function LegendRow({ color, label, icon }: { color: string; label: string; icon?: IconName }) {
   const theme = useTheme();
 
   return (
     <View style={styles.row}>
-      <View style={[styles.swatch, { backgroundColor: color }]} />
+      {icon ? <Icon name={icon} color={color} size={14} /> : <View style={[styles.swatch, { backgroundColor: color }]} />}
       <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
     </View>
   );
@@ -80,14 +82,16 @@ export function LegendRow({ color, label }: { color: string; label: string }) {
 
 export function MapLegend() {
   const theme = useTheme();
+  const categoryColors = useCategoryColors();
 
   return (
     <LegendBox>
       {CATEGORIES_ON_MAP.map((category) => (
         <LegendRow
           key={category}
-          color={POI_CATEGORY_COLORS[category]}
+          color={categoryColors[category]}
           label={POI_CATEGORY_LABELS[category]}
+          icon={category}
         />
       ))}
       <LegendRow color={theme.textSecondary} label="Parking lot / garage" />
@@ -138,14 +142,15 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
   swatch: {
     width: 9,
     height: 9,
     borderRadius: 5,
+    marginHorizontal: 2.5,
   },
   label: {
-    fontSize: 11,
+    fontSize: 12,
   },
 });

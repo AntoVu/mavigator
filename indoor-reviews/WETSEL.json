@@ -1,7 +1,7 @@
 {
  "version": 1,
  "buildings": {
-  "academic-wetsel-building": {
+  "administration-wetsel-building": {
    "floors": ["1","2"],
    "hallways": [
     {

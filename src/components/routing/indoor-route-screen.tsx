@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FloorPicker } from '@/components/map/floor-picker';
+import { IndoorLoading } from '@/components/map/indoor-loading';
 import { IndoorMapView } from '@/components/map/indoor-map-view';
 import { MapDrawer, OVERLAY_EDGE, OverlayChip } from '@/components/map/map-overlays';
 import { UnmappedFloorNotice } from '@/components/map/unmapped-floor-notice';
@@ -62,6 +63,16 @@ export function IndoorRouteScreen({ target: wanted, backHref }: IndoorRouteScree
     const wantedRoom = target && 'room' in target ? (target.room ?? '') : '';
     const lookingFor = target && 'amenity' in target ? amenityById(target.amenity)!.label : undefined;
     const unmappedFloor = destination && unmappedFloorOf(building(destination.id)?.plans, wantedRoom);
+    if (loading && destination) {
+      return (
+        <ThemedView style={[styles.container, { paddingTop: top + OVERLAY_EDGE }]}>
+          <View style={styles.missing}>{backChip}</View>
+          <View style={styles.loading}>
+            <IndoorLoading poi={destination} height={320} />
+          </View>
+        </ThemedView>
+      );
+    }
     return (
       <ThemedView style={[styles.container, { paddingTop: top + OVERLAY_EDGE }]}>
         <View style={styles.missing}>
@@ -161,6 +172,7 @@ export function IndoorRouteScreen({ target: wanted, backHref }: IndoorRouteScree
 const styles = StyleSheet.create({
   container: { flex: 1 },
   missing: { paddingHorizontal: OVERLAY_EDGE, gap: Spacing.three, alignItems: 'flex-start' },
+  loading: { flex: 1, justifyContent: 'center', paddingBottom: Spacing.six },
   // Leaves room on the right for the floor picker.
   topRow: {
     position: 'absolute',

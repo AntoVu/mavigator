@@ -106,13 +106,15 @@ body::before {
 @media (prefers-color-scheme: dark) {
   html, body { background-color: ${Colors.dark.backgroundElement}; }
 }
-/* Press feedback for action buttons (marked data-ripple, components/ui/ripple.ts): a circle grows
-   from the middle, stays while held, fades on release. Drawn over the button and clipped to it. */
-:root { --press: rgba(0, 0, 0, 0.16); }
-:root[data-theme='dark'] { --press: rgba(255, 255, 255, 0.16); }
+/* Press feedback for action buttons (marked data-ripple, components/ui/ripple.ts): pressed, the
+   button sinks a little and darkens all at once; released, it springs back and the shade fades. The
+   press is instant so even a quick tap shows it; the release carries the motion. */
+:root { --press: rgba(0, 0, 0, 0.12); --hover: rgba(0, 0, 0, 0.045); }
+:root[data-theme='dark'] { --press: rgba(255, 255, 255, 0.14); --hover: rgba(255, 255, 255, 0.06); }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) { --press: rgba(255, 255, 255, 0.16); }
+  :root:not([data-theme]) { --press: rgba(255, 255, 255, 0.14); --hover: rgba(255, 255, 255, 0.06); }
 }
+[data-ripple] { transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); }
 [data-ripple]::after {
   content: '';
   position: absolute;
@@ -121,20 +123,20 @@ body::before {
   background: var(--press);
   pointer-events: none;
   opacity: 0;
-  clip-path: circle(71% at 50% 50%);
-  transition: opacity 0.3s ease-out;
+  transition: opacity 0.22s ease-out;
 }
-[data-ripple]:not([aria-disabled='true']):active::after {
-  opacity: 1;
-  transition: none;
-  animation: press-ripple 0.35s ease-out;
-}
-@keyframes press-ripple {
-  from { clip-path: circle(0% at 50% 50%); }
-  to { clip-path: circle(71% at 50% 50%); }
-}
+[data-ripple]:not([aria-disabled='true']):active { transform: scale(0.97); transition: none; }
+[data-ripple]:not([aria-disabled='true']):active::after { opacity: 1; transition: none; }
 @media (prefers-reduced-motion: reduce) {
-  [data-ripple]:active::after { animation: none; }
+  [data-ripple], [data-ripple]:active { transform: none; transition: none; }
+}
+/* Hover, mouse and trackpad only: anything pressable (react-native-web gives every Pressable
+   tabindex 0) gets a faint shade, layered over its own background so its shadow is kept. */
+@media (hover: hover) and (pointer: fine) {
+  [tabindex='0']:not(input):not(textarea):not([aria-disabled='true']):hover {
+    background-image: linear-gradient(var(--hover), var(--hover));
+  }
+}
 }`;
 
 /*

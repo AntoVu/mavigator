@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
 import { MAP_OVERLAY_BOTTOM, overlaySurface } from '@/components/map/map-legend';
 import { Spacing } from '@/constants/theme';
@@ -8,6 +9,8 @@ import { PANEL_WIDTH, useWideLayout } from '@/hooks/use-wide-layout';
 
 /** How far floating controls sit from the screen's edges (and below the status bar). */
 export const OVERLAY_EDGE = 12;
+
+const DRAWER_SPRING = LinearTransition.springify().damping(22).stiffness(200);
 
 /** A pill that floats over a full-screen map (the Parking pass chip, a route screen's back button). */
 export function OverlayChip({
@@ -64,7 +67,8 @@ export function MapDrawer({
   const wide = useWideLayout();
   // ponytail: tap to open only; add a drag gesture if people try to drag it.
   return (
-    <View style={[styles.drawer, wide && styles.drawerWide, overlaySurface(theme)]}>
+    // Opening and closing spring the height; the body fades in. Skipped under reduced motion.
+    <Animated.View layout={DRAWER_SPRING} style={[styles.drawer, wide && styles.drawerWide, overlaySurface(theme)]}>
       {above ? (
         <View pointerEvents="box-none" style={styles.above}>
           {above}
@@ -80,8 +84,12 @@ export function MapDrawer({
         {header}
       </Pressable>
       {footer}
-      {open && children ? <View style={styles.body}>{children}</View> : null}
-    </View>
+      {open && children ? (
+        <Animated.View entering={FadeIn.duration(200).delay(60)} style={styles.body}>
+          {children}
+        </Animated.View>
+      ) : null}
+    </Animated.View>
   );
 }
 

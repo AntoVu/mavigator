@@ -54,6 +54,7 @@ const STREET_PX = 10;
 /** Which labels win a collision first: teaching buildings, then offices and halls, and so on. */
 const CATEGORY_RANK: Record<PointOfInterest['category'], number> = {
   academic: 6,
+  student: 5,
   administration: 5,
   residence: 4,
   misc: 4,

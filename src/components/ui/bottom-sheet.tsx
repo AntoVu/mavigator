@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, SlideInDown, ZoomIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/icon';
@@ -8,6 +9,13 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
+
+const AnimatedSafeArea = Animated.createAnimatedComponent(SafeAreaView);
+
+// Opening: a sheet springs up from the bottom, a wide window's dialog springs in from slightly smaller.
+// Reanimated skips the motion when the device asks for reduced motion.
+const SHEET_IN = SlideInDown.springify().damping(20).stiffness(180);
+const DIALOG_IN = ZoomIn.springify().damping(18).stiffness(220).withInitialValues({ transform: [{ scale: 0.94 }] });
 
 type BottomSheetProps = {
   visible: boolean;
@@ -41,14 +49,18 @@ export function BottomSheet({ visible, title, onClose, children }: BottomSheetPr
   if (!visible) return null;
 
   return (
-    <View style={[styles.overlay, wide && styles.overlayWide]}>
+    // Closing fades the whole thing out.
+    <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(160)} style={[styles.overlay, wide && styles.overlayWide]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Close modal"
         style={styles.backdrop}
         onPress={onClose}
       />
-      <SafeAreaView style={[styles.sheetContainer, wide && styles.dialogContainer]} edges={['bottom']}>
+      <AnimatedSafeArea
+        entering={wide ? DIALOG_IN : SHEET_IN}
+        style={[styles.sheetContainer, wide && styles.dialogContainer]}
+        edges={['bottom']}>
         <ThemedView type="background" style={[styles.sheet, wide && styles.dialog]}>
           <View style={styles.header}>
             <ThemedText type="subtitle">{title}</ThemedText>
@@ -73,8 +85,8 @@ export function BottomSheet({ visible, title, onClose, children }: BottomSheetPr
             {children}
           </ScrollView>
         </ThemedView>
-      </SafeAreaView>
-    </View>
+      </AnimatedSafeArea>
+    </Animated.View>
   );
 }
 

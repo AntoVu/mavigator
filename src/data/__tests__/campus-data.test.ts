@@ -270,7 +270,7 @@ describe('indoor graph', () => {
     'academic-life-science-building 1': 2, // the 100-114 wing, 12 m off (has its own entrance)
     'academic-life-science-building 2': 2, // the 200-210 wing, 6.5 m off (reached by elevator)
     'academic-pickard-hall 1': 3, // was a stair stub, 6.4 m off; one more piece since the 2026-11-13 cleanup
-    'academic-university-center 1': 2, // Room 131 and two stairs, 5.5 m off
+    'student-university-center 1': 2, // Room 131 and two stairs, 5.5 m off
     // Second review batch (Ayesha, Josue), still to fix:
     'academic-fine-arts-building 1': 5, // 5 since the 2026-11-13 cleanup (was 4)
     'academic-physical-education-building 2': 2,
@@ -283,15 +283,15 @@ describe('indoor graph', () => {
     // New splits after Anthony's 2026-11-11..13 cleanups, still to fix:
     'academic-aerodynamics-research-building 1': 2,
     'academic-chemistry-physics-building 1': 2,
-    'academic-health-center 1': 2,
-    'academic-health-center B': 2,
+    'student-health-center 1': 2,
+    'student-health-center B': 2,
     // Third review batch (Josue: CAPPA, ELB; Ayesha: SEIR, Swift, West Hall; 2026-11-15), still to fix:
     'academic-cappa-building 1': 2,
     'academic-cappa-building 2': 2,
     'academic-cappa-building 3': 3,
     'academic-engineering-lab-building 1': 2,
     'academic-seir-building 1': 2,
-    'academic-swift-center 1': 3,
+    'administration-swift-center 1': 3,
     'residence-west-hall 1': 2,
     'residence-west-hall 3': 2,
     // Anthony's 2026-11-18 reviews, still to fix. CAPPA 4: Room 409A and a stair, off the floor-4 hallway:
