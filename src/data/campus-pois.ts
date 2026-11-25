@@ -2341,6 +2341,7 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     id: 'greek-alpha-chi-omega',
     name: 'Alpha Chi Omega',
     category: 'greek',
+    abbreviation: 'ΑΧΩ',
     coordinate: { lat: 32.730992, lng: -97.122345 },
     footprints: [
       [
@@ -2395,6 +2396,7 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     id: 'greek-delta-delta-delta',
     name: 'Delta Delta Delta',
     category: 'greek',
+    abbreviation: 'ΔΔΔ',
     coordinate: { lat: 32.731061, lng: -97.121955 },
     footprints: [
       [
@@ -2637,6 +2639,7 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     id: 'greek-eta-kappa-phi',
     name: 'Eta Kappa Phi',
     category: 'greek',
+    abbreviation: 'ΗΚΦ',
     coordinate: { lat: 32.730501, lng: -97.12194 },
     footprints: [
       [
@@ -2656,6 +2659,7 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     id: 'greek-sigma-chi',
     name: 'Sigma Chi',
     category: 'greek',
+    abbreviation: 'ΣΧ',
     coordinate: { lat: 32.730542, lng: -97.122478 },
     footprints: [
       [
@@ -2671,6 +2675,7 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     id: 'greek-zeta-tau-alpha',
     name: 'Zeta Tau Alpha',
     category: 'greek',
+    abbreviation: 'ΖΤΑ',
     coordinate: { lat: 32.73053, lng: -97.123313 },
     footprints: [
       [
@@ -2686,6 +2691,7 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     id: 'greek-delta-zeta',
     name: 'Delta Zeta',
     category: 'greek',
+    abbreviation: 'ΔΖ',
     coordinate: { lat: 32.730556, lng: -97.122846 },
     footprints: [
       [

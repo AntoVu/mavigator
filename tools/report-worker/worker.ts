@@ -43,7 +43,7 @@ export function parseReport(input: unknown): MapReport | null {
   const kind = REPORT_KINDS.find((k) => k.id === raw.kind)?.id;
   const id = text(building.id, /^[a-z0-9-]{1,80}$/);
   const name = text(building.name, /^[\p{L}\p{N} .,'&()/+-]{1,100}$/u);
-  const abbreviation = building.abbreviation === undefined ? undefined : text(building.abbreviation, /^[A-Za-z0-9 &.-]{1,12}$/);
+  const abbreviation = building.abbreviation === undefined ? undefined : text(building.abbreviation, /^[A-Za-z0-9Ͱ-Ͽ &.-]{1,12}$/); // Greek letters: the Greek houses
   const floor = raw.floor === undefined ? undefined : text(raw.floor, /^[A-Za-z0-9]{1,4}$/);
   const room = raw.room === undefined ? undefined : text(raw.room, /^[A-Za-z0-9._-]{1,12}$/);
   const note = typeof raw.note === 'string' && raw.note.length <= MAX_NOTE ? raw.note : undefined;

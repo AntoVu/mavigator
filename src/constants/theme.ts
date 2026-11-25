@@ -9,15 +9,16 @@ export const Colors = {
   light: {
     // Near-black rather than pure black: softer on white, still 18:1.
     text: '#0F1419',
-    background: '#ffffff',
-    backgroundElement: '#F2F3F5',
-    backgroundSelected: '#E4E6EA',
+    // Off-white pages and a light-gray map, like Google and Apple Maps: pure white was glaring.
+    background: '#F7F8FA',
+    backgroundElement: '#EDEFF2',
+    backgroundSelected: '#E1E4E8',
     // Anything floating over the map: search, chips, drawers, the legend.
     surface: '#ffffff',
-    // 5.6:1 on backgroundElement, so secondary text passes WCAG AA on cards too.
-    textSecondary: '#5B616B',
+    // 5.4:1 on backgroundElement, so secondary text passes WCAG AA on cards too.
+    textSecondary: '#5A616B',
     // Hairlines: card edges, dividers, unselected chips.
-    border: '#DDE0E5',
+    border: '#D9DDE3',
     // UTA blue and a deeper red: both pass WCAG AA (4.5:1) as text on white and on the cards.
     primary: '#0064B1',
     // Text and icons on a primary fill.

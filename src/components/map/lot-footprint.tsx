@@ -1,6 +1,11 @@
 import { Circle, G, Polygon, Text as SvgText } from 'react-native-svg';
 
+import { labelHalo } from '@/components/map/label-halo';
+
 import { useTheme } from '@/hooks/use-theme';
+
+/** A lot name's size on screen, in pixels; label-placement.ts sizes its box from this. */
+export const LOT_FONT_PX = 11;
 
 type LotFootprintProps = {
   label: string;
@@ -19,6 +24,10 @@ type LotFootprintProps = {
   /** Too small to see or name: a dot at the center instead of the label. */
   dot?: boolean;
   onPress?: () => void;
+  /** Screen pixels per map unit: outline, dot and label keep one size on screen. */
+  unitPx: number;
+  /** Whether the label won its spot at this zoom (label-placement.ts). */
+  showLabel: boolean;
 };
 
 export function LotFootprint({
@@ -29,6 +38,8 @@ export function LotFootprint({
   highlightColor,
   dot,
   onPress,
+  unitPx,
+  showLabel,
 }: LotFootprintProps) {
   const theme = useTheme();
 
@@ -51,7 +62,8 @@ export function LotFootprint({
           fillOpacity={filled ? 0.5 : 0.18}
           stroke={highlightColor ?? shapeColor}
           strokeOpacity={filled ? 1 : 0.5}
-          strokeWidth={highlightColor ? 2.5 : 1}
+          strokeWidth={(highlightColor ? 3 : 1) / unitPx}
+          strokeLinejoin="round"
         />
       ))}
 
@@ -59,24 +71,25 @@ export function LotFootprint({
         <Circle
           cx={center.x}
           cy={center.y}
-          r={3}
+          r={4 / unitPx}
           fill={shapeColor}
           fillOpacity={filled ? 0.9 : 0.5}
           stroke={highlightColor ?? theme.background}
-          strokeWidth={highlightColor ? 1.5 : 0.75}
+          strokeWidth={(highlightColor ? 2 : 1) / unitPx}
         />
-      ) : (
+      ) : showLabel ? (
         <SvgText
           x={center.x}
           y={center.y}
-          fontSize={6}
-          fontWeight={filled ? '600' : 'normal'}
+          fontSize={LOT_FONT_PX / unitPx}
+          fontWeight={filled ? '600' : '500'}
           fill={filled ? theme.text : theme.textSecondary}
           textAnchor="middle"
-          alignmentBaseline="middle">
+          alignmentBaseline="middle"
+          {...labelHalo(theme.backgroundElement, 3 / unitPx)}>
           {label}
         </SvgText>
-      )}
+      ) : null}
     </G>
   );
 }

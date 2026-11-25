@@ -68,21 +68,18 @@ const pageStyle = `
   font-display: swap;
   src: url(${base}/fonts/inter-latin-var.woff2) format('woff2');
 }
-/* Every map label (react-native-svg text has no font, so browsers fell back to a serif), with a
-   halo in the map's color so names stay readable over outlines, routes and each other. */
-:root { --map-halo: ${Colors.light.backgroundElement}; }
-:root[data-theme='dark'] { --map-halo: ${Colors.dark.backgroundElement}; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) { --map-halo: ${Colors.dark.backgroundElement}; }
+/* Greek letters (the Greek houses' labels), fetched only when a page uses them. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(${base}/fonts/inter-greek-var.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
 }
-svg text {
-  font-family: var(--font-display);
-  paint-order: stroke;
-  stroke: var(--map-halo);
-  stroke-width: 1.2px;
-  stroke-linejoin: round;
-  stroke-opacity: 0.85;
-}
+/* Map labels: react-native-svg text has no font (browsers fell back to a serif). paint-order puts a
+   label's halo (label-halo.ts) under its letters. */
+svg text { font-family: var(--font-display); paint-order: stroke; }
 html, body {
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;

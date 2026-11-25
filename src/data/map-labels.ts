@@ -38,6 +38,13 @@ export type BuildingLabel = {
  */
 export const BUILDING_LABELS: Record<string, BuildingLabel> = {
   'nedderman hall': { abbreviation: 'NH', buildingCode: '677' },
+  // Greek houses show their letters on the map; the full names stay searchable.
+  'alpha chi omega': { abbreviation: 'ΑΧΩ' },
+  'delta delta delta': { abbreviation: 'ΔΔΔ' },
+  'eta kappa phi': { abbreviation: 'ΗΚΦ' },
+  'sigma chi': { abbreviation: 'ΣΧ' },
+  'zeta tau alpha': { abbreviation: 'ΖΤΑ' },
+  'delta zeta': { abbreviation: 'ΔΖ' },
   'engineering research building': { abbreviation: 'ERB', buildingCode: '510' },
   'engineering lab building': { abbreviation: 'ELAB', buildingCode: '648' },
   'earth & environmental sciences building': {
