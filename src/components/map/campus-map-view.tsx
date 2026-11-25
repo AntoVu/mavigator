@@ -397,7 +397,7 @@ export function CampusMapView({
       </GestureDetector>
       {/* A mouse has no pinch: zoom buttons at the lower right on a wide window (the panels are on the left). */}
       {wide ? (
-        <View style={[styles.zoom, overlaySurface(theme.backgroundElement)]}>
+        <View style={[styles.zoom, overlaySurface(theme)]}>
           {([['Zoom in', '+', ZOOM_STEP], ['Zoom out', '−', 1 / ZOOM_STEP]] as const).map(([label, glyph, factor]) => (
             <Pressable
               key={label}

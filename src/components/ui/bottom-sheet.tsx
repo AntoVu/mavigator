@@ -2,9 +2,11 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/ui/icon';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
 
 type BottomSheetProps = {
@@ -19,6 +21,7 @@ type BottomSheetProps = {
 // than in a Modal, so it can sit over a tab screen without fighting the native tab bar.
 export function BottomSheet({ visible, title, onClose, children }: BottomSheetProps) {
   const wide = useWideLayout();
+  const theme = useTheme();
   // Android doesn't inset a ScrollView for the keyboard; iOS does it itself via
   // automaticallyAdjustKeyboardInsets below.
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -55,9 +58,7 @@ export function BottomSheet({ visible, title, onClose, children }: BottomSheetPr
               hitSlop={12}
               style={styles.closeButton}
               onPress={onClose}>
-              <ThemedText themeColor="textSecondary" style={styles.closeText}>
-                ✕
-              </ThemedText>
+              <Icon name="close" color={theme.textSecondary} size={22} />
             </Pressable>
           </View>
           <ScrollView
@@ -123,7 +124,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  closeText: { fontSize: 20, lineHeight: 24 },
   scrollContent: {
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.two,

@@ -28,7 +28,7 @@ export function OverlayChip({
       accessibilityLabel={accessibilityLabel}
       disabled={!onPress}
       onPress={onPress}
-      style={[styles.chip, overlaySurface(theme.backgroundElement), style]}>
+      style={[styles.chip, overlaySurface(theme), style]}>
       {children}
     </Pressable>
   );
@@ -64,7 +64,7 @@ export function MapDrawer({
   const wide = useWideLayout();
   // ponytail: tap to open only; add a drag gesture if people try to drag it.
   return (
-    <View style={[styles.drawer, wide && styles.drawerWide, overlaySurface(theme.backgroundElement)]}>
+    <View style={[styles.drawer, wide && styles.drawerWide, overlaySurface(theme)]}>
       {above ? (
         <View pointerEvents="box-none" style={styles.above}>
           {above}

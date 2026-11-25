@@ -53,7 +53,7 @@ describe('ParkingDrawer', () => {
     parkingPermitStore.set('West Commuter');
     parkingTargetStore.set(NEDDERMAN);
     const tree = render({ permitLabel: 'West Commuter' });
-    expect(texts(tree)).toContain('For Nedderman Hall ✕');
+    expect(texts(tree)).toContain('For Nedderman Hall');
     expect(texts(tree)).toMatch(/Best: .+ walk/);
     const chip = tree.root.findByProps({ accessibilityLabel: 'Parking for Nedderman Hall. Tap to plan for your next class instead.' });
     act(() => chip.props.onPress());

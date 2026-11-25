@@ -3,7 +3,6 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { POI_CATEGORY_COLORS } from '@/components/map/poi-marker';
 import { POI_CATEGORY_LABELS, POI_CATEGORY_ORDER } from '@/constants/poi-categories';
-import { withOpacity } from '@/constants/schedule';
 import { CAMPUS_POIS } from '@/data/campus-pois';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -17,10 +16,12 @@ const CATEGORIES_ON_MAP = POI_CATEGORY_ORDER.filter((category) =>
 export const MAP_OVERLAY_BOTTOM = Platform.OS === 'web' ? 0 : 85;
 
 /** The look shared by everything that floats over the map: near-opaque surface, soft shadow. */
-export function overlaySurface(backgroundElement: string) {
+export function overlaySurface(theme: { surface: string; border: string }) {
   return {
-    backgroundColor: withOpacity(backgroundElement, 0.94),
-    boxShadow: '0 2px 10px rgba(0, 0, 0, 0.18)',
+    backgroundColor: theme.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.border,
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.08), 0 4px 16px rgba(0, 0, 0, 0.12)',
   };
 }
 
@@ -39,7 +40,7 @@ export function LegendBox({ children }: { children: ReactNode }) {
       accessibilityState={{ expanded: open }}
       accessibilityLabel={open ? 'Hide legend' : 'Show legend'}
       onPress={() => setOpen((current) => !current)}
-      style={[open ? styles.panel : styles.chip, overlaySurface(theme.backgroundElement)]}>
+      style={[open ? styles.panel : styles.chip, overlaySurface(theme)]}>
       {open ? (
         <>
           <Text style={[styles.panelTitle, { color: theme.textSecondary }]}>Legend</Text>

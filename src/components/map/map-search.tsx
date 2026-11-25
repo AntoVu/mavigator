@@ -3,6 +3,7 @@ import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { overlaySurface } from '@/components/map/map-legend';
 import { OverlayChip } from '@/components/map/map-overlays';
+import { Icon } from '@/components/ui/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { parseRoomQuery, searchBuildings } from '@/data/buildings';
@@ -53,7 +54,8 @@ export function MapSearch({ onPickBuilding, onPickRoom, onPickAmenity, onShowAme
   return (
     <View>
       <View style={styles.searchRow}>
-        <View style={[styles.pill, overlaySurface(theme.backgroundElement)]}>
+        <View style={[styles.pill, overlaySurface(theme)]}>
+          <Icon name="search" color={theme.textSecondary} size={18} />
           <TextInput
             // 16 px keeps iOS Safari from zooming the page in on focus.
             style={[styles.input, { color: theme.text }]}
@@ -69,7 +71,7 @@ export function MapSearch({ onPickBuilding, onPickRoom, onPickAmenity, onShowAme
           />
           {query ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={done} hitSlop={8}>
-              <ThemedText themeColor="textSecondary">✕</ThemedText>
+              <Icon name="close" color={theme.textSecondary} size={18} />
             </Pressable>
           ) : null}
         </View>
@@ -80,14 +82,12 @@ export function MapSearch({ onPickBuilding, onPickRoom, onPickAmenity, onShowAme
             setInfoOpen((open) => !open);
           }}
           style={styles.infoButton}>
-          <ThemedText type="smallBold" style={styles.infoText}>
-            {infoOpen ? '✕' : 'i'}
-          </ThemedText>
+          <Icon name={infoOpen ? 'close' : 'info'} color={theme.text} size={22} />
         </OverlayChip>
       </View>
 
       {infoOpen && !query ? (
-        <View style={[styles.results, overlaySurface(theme.backgroundElement)]}>
+        <View style={[styles.results, overlaySurface(theme)]}>
           <View style={styles.row}>
             <ThemedText type="smallBold">Search for</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
@@ -120,7 +120,7 @@ export function MapSearch({ onPickBuilding, onPickRoom, onPickAmenity, onShowAme
       ) : null}
 
       {query.trim() ? (
-        <View style={[styles.results, overlaySurface(theme.backgroundElement)]}>
+        <View style={[styles.results, overlaySurface(theme)]}>
           {room ? (
             <Result
               title={`Route to ${room.building.abbreviation ?? room.building.name} ${room.room}`}
@@ -190,7 +190,6 @@ function Result({ title, detail, onPress }: { title: string; detail?: string; on
 const styles = StyleSheet.create({
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   infoButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0, borderRadius: 22 },
-  infoText: { fontSize: 18, lineHeight: 22 },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },
   badge: {
     minWidth: 24,

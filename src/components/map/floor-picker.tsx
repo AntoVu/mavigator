@@ -25,7 +25,7 @@ export function FloorPicker({ levels, selected, onSelect, style }: FloorPickerPr
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel="Floor"
-      style={[styles.column, overlaySurface(theme.backgroundElement), style]}>
+      style={[styles.column, overlaySurface(theme), style]}>
       {[...levels].reverse().map((level) => {
         const isSelected = level === selected;
         return (

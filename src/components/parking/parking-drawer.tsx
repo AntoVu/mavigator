@@ -11,6 +11,7 @@ import {
 } from '@/components/parking/parking-recommendation-card';
 import { displayTime } from '@/components/settings/time-format';
 import { Tip } from '@/components/onboarding/tip';
+import { Icon } from '@/components/ui/icon';
 import { ThemedText } from '@/components/themed-text';
 import { PARKING_ESTIMATE_COLORS } from '@/constants/parking-crowding';
 import { NO_PERMIT, PARKING_DISCLAIMER } from '@/constants/parking-permits';
@@ -68,21 +69,27 @@ export function ParkingDrawer({
         <OverlayChip
           accessibilityLabel={`Selected pass: ${permitLabel}. Tap to change it.`}
           onPress={onOpenPermit}>
-          <ThemedText type="smallBold" numberOfLines={1}>
-            {none ? 'Choose a pass' : permitLabel} ▾
-          </ThemedText>
+          <View style={styles.chipRow}>
+            <ThemedText type="smallBold" numberOfLines={1} style={styles.chipText}>
+              {none ? 'Choose a pass' : permitLabel}
+            </ThemedText>
+            <Icon name="chevronDown" color={theme.textSecondary} size={16} />
+          </View>
         </OverlayChip>
         {target ? (
           <OverlayChip
             accessibilityLabel={`Parking for ${target.name}. Tap to plan for your next class instead.`}
             onPress={() => parkingTargetStore.set(null)}>
-            <ThemedText type="smallBold" numberOfLines={1}>
-              {`For ${target.name} ✕`}
-            </ThemedText>
+            <View style={styles.chipRow}>
+              <ThemedText type="smallBold" numberOfLines={1} style={styles.chipText}>
+                {`For ${target.name}`}
+              </ThemedText>
+              <Icon name="close" color={theme.textSecondary} size={16} />
+            </View>
           </OverlayChip>
         ) : null}
         {notice ? (
-          <View style={[styles.notice, overlaySurface(theme.backgroundElement)]}>
+          <View style={[styles.notice, overlaySurface(theme)]}>
             <View style={[styles.noticeDot, { backgroundColor: PARKING_ESTIMATE_COLORS.restricted }]} />
             <ThemedText type="small">{notice}</ThemedText>
           </View>
@@ -183,6 +190,8 @@ export function ParkingDrawer({
 }
 
 const styles = StyleSheet.create({
+  chipRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  chipText: { flexShrink: 1 },
   disclaimer: { marginTop: Spacing.two },
   crowdWarning: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.one },
   passRow: {

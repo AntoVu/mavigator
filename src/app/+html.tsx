@@ -31,6 +31,9 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="apple-mobile-web-app-title" content="Mavigator" />
         <link rel="apple-touch-icon" href={`${base}/apple-touch-icon.png`} />
         <link rel="manifest" href={`${base}/manifest.webmanifest`} />
+        {/* Inter (OFL, public/fonts/Inter-OFL.txt): one variable file for every weight, preloaded so
+            the pre-rendered page paints in it rather than swapping fonts once the app loads. */}
+        <link rel="preload" href={`${base}/fonts/inter-latin-var.woff2`} as="font" type="font/woff2" crossOrigin="" />
         <ScrollViewStyleReset />
         <style dangerouslySetInnerHTML={{ __html: pageStyle + splashStyle }} />
         {/* The Settings theme, before the first frame, so the splash isn't the wrong color. */}
@@ -58,11 +61,35 @@ export default function Root({ children }: PropsWithChildren) {
 // body::before: a dark fade behind the status bar so its white clock stays readable on light
 // screens. Its height is the top safe-area inset, so it only appears in the Home Screen app.
 const pageStyle = `
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(${base}/fonts/inter-latin-var.woff2) format('woff2');
+}
+/* Every map label (react-native-svg text has no font, so browsers fell back to a serif), with a
+   halo in the map's color so names stay readable over outlines, routes and each other. */
+:root { --map-halo: ${Colors.light.backgroundElement}; }
+:root[data-theme='dark'] { --map-halo: ${Colors.dark.backgroundElement}; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) { --map-halo: ${Colors.dark.backgroundElement}; }
+}
+svg text {
+  font-family: var(--font-display);
+  paint-order: stroke;
+  stroke: var(--map-halo);
+  stroke-width: 1.2px;
+  stroke-linejoin: round;
+  stroke-opacity: 0.85;
+}
 html, body {
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
   background-color: ${Colors.light.backgroundElement};
 }
+/* react-native-web gives text fields the system font; they take the app's (ThemedText has it). */
+input, textarea { font-family: var(--font-display) !important; }
 input:focus, textarea:focus { outline: none; }
 [tabindex]:focus:not(:focus-visible) { outline: none; }
 @supports (height: 100dvh) {
@@ -153,7 +180,7 @@ html[data-theme='dark'] #splash { background: ${SPLASH_DARK}; color: #ffffff; }
 .splash-clip { position: absolute; left: 0; top: -30px; height: 60px; width: var(--splash-word, 260px); overflow: hidden; }
 .splash-word {
   display: inline-block; padding-left: 30px;
-  font: 800 44px/60px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font: 800 44px/60px Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   letter-spacing: -0.5px; white-space: nowrap;
   will-change: transform;
   animation: splash-word 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.85s both;

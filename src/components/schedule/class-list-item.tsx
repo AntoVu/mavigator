@@ -13,7 +13,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { ScheduleClass } from '@/types/schedule';
 import { buildingLabel } from '@/data/buildings';
-import { formatDistance } from '@/routing/format';
+import { formatDistance, formatDuration } from '@/routing/format';
 import { useDistanceUnit } from '@/state/distance-unit';
 import { useTimeFormat } from '@/state/time-format';
 
@@ -57,7 +57,7 @@ export function ClassListItem({
   const statusLabel = isInProgress
     ? 'In progress'
     : scheduleClass.startsInMinutes != null && scheduleClass.startsInMinutes > 0
-      ? `Upcoming class · Starts in ${scheduleClass.startsInMinutes} min${scheduleClass.startsInMinutes === 1 ? '' : 's'}`
+      ? `Upcoming class · Starts in ${formatDuration(scheduleClass.startsInMinutes)}`
       : 'Upcoming class';
 
   const theme = useTheme();
@@ -95,7 +95,7 @@ export function ClassListItem({
                   ? { backgroundColor: theme.primary, borderColor: theme.primary }
                   : { borderColor: theme.textSecondary },
               ]}>
-              {selection.selected ? <View testID="class-select-tick" style={styles.selectTick} /> : null}
+              {selection.selected ? <View testID="class-select-tick" style={[styles.selectTick, { borderColor: theme.onPrimary }]} /> : null}
             </View>
           </View>
         ) : null}
@@ -205,7 +205,6 @@ const styles = StyleSheet.create({
     marginTop: -2,
     borderRightWidth: 2,
     borderBottomWidth: 2,
-    borderColor: '#ffffff',
     transform: [{ rotate: '45deg' }],
   },
 });

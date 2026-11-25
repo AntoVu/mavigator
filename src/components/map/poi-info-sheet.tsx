@@ -211,7 +211,7 @@ function PoiInfo({
                 <ThemedText type="subtitle" style={styles.title}>
                   {poi.name}
                 </ThemedText>
-                <OutlineButton label="Report" tone="danger" accessibilityLabel="Report a problem" onPress={startReport} />
+                <OutlineButton label="Report" tone="quiet" accessibilityLabel="Report a problem" onPress={startReport} />
               </View>
               <ThemedText type="small" themeColor="textSecondary">
                 {POI_CATEGORY_LABELS[poi.category]}
@@ -234,8 +234,23 @@ function PoiInfo({
           <View style={styles.actions}>
             {hasInside ? (
               <>
-                <OutlineButton label="Outside" selected={!inside} onPress={() => setInside(false)} />
-                <OutlineButton label="Inside" selected={inside} onPress={() => setInside(true)} />
+                <View accessibilityRole="tablist" style={[styles.segmented, { backgroundColor: theme.backgroundSelected }]}>
+                  {(['Outside', 'Inside'] as const).map((label) => {
+                    const on = (label === 'Inside') === inside;
+                    return (
+                      <Pressable
+                        key={label}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: on }}
+                        onPress={() => setInside(label === 'Inside')}
+                        style={[styles.segment, on && [styles.segmentOn, { backgroundColor: theme.surface }]]}>
+                        <ThemedText type="smallBold" themeColor={on ? 'text' : 'textSecondary'}>
+                          {label}
+                        </ThemedText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </>
             ) : null}
             {report ? null : inside && room && routable ? (
@@ -327,12 +342,13 @@ function OutlineButton({
   label: string;
   onPress: () => void;
   selected?: boolean;
-  tone?: 'primary' | 'danger';
+  /** primary: the one filled button; quiet: text only (Report); none: outlined. */
+  tone?: 'primary' | 'quiet';
   disabled?: boolean;
   accessibilityLabel?: string;
 }) {
   const theme = useTheme();
-  const color = tone === 'danger' ? theme.danger : tone === 'primary' ? theme.primary : theme.text;
+  const color = tone === 'primary' ? theme.onPrimary : tone === 'quiet' ? theme.textSecondary : theme.text;
   return (
     <Pressable
       {...RIPPLE}
@@ -343,7 +359,9 @@ function OutlineButton({
       onPress={onPress}
       style={[
         styles.outline,
-        { borderColor: selected ? theme.text : color },
+        tone === 'primary'
+          ? { borderColor: theme.primary, backgroundColor: theme.primary }
+          : { borderColor: tone === 'quiet' ? 'transparent' : theme.border },
         selected && { backgroundColor: theme.text },
         disabled && styles.dimmed,
       ]}>
@@ -395,13 +413,16 @@ const styles = StyleSheet.create({
   // Outside, Inside and the destination on one row; wraps only on a very narrow screen.
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginTop: Spacing.one },
   outline: {
-    borderWidth: 2,
-    borderRadius: 18,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one + 2,
-    minHeight: 36,
+    borderWidth: 1.5,
+    borderRadius: 999,
+    paddingHorizontal: Spacing.three + 2,
+    paddingVertical: Spacing.two,
+    minHeight: 40,
     justifyContent: 'center',
   },
+  segmented: { flexDirection: 'row', borderRadius: 999, padding: 3 },
+  segment: { paddingHorizontal: Spacing.three, minHeight: 34, justifyContent: 'center', borderRadius: 999 },
+  segmentOn: { boxShadow: '0 1px 3px rgba(0, 0, 0, 0.15)' },
   kinds: { gap: Spacing.two },
   note: { borderRadius: 10, padding: Spacing.two, fontSize: 16, minHeight: 44, textAlignVertical: 'top' },
   reportActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.two },

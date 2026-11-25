@@ -16,7 +16,7 @@ export function Tip({ id, text, style }: { id: TipId; text: string; style?: Styl
   if (!show) return null;
 
   return (
-    <View accessibilityRole="alert" style={[styles.tip, overlaySurface(theme.backgroundElement), style]}>
+    <View accessibilityRole="alert" style={[styles.tip, overlaySurface(theme), style]}>
       <ThemedText type="small" style={styles.text}>
         {text}
       </ThemedText>
