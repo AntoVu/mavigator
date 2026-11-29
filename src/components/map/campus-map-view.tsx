@@ -37,6 +37,7 @@ import { ROUTE_COLORS } from '@/constants/routing';
 import { CAMPUS_LOTS } from '@/data/campus-lots';
 import { CAMPUS_POIS } from '@/data/campus-pois';
 import { CAMPUS_STREETS } from '@/data/campus-streets';
+import { useHasHydrated } from '@/hooks/use-has-hydrated';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
 import { AMENITY_BADGE_COLOR, AMENITY_BADGE_TEXT } from '@/routing/amenities';
@@ -144,7 +145,11 @@ export function CampusMapView({
   const wide = useWideLayout();
   const endColor = (id: string) =>
     id === routeEnds?.destination ? ROUTE_COLORS.destination : id === routeEnds?.start ? ROUTE_COLORS.start : undefined;
-  const { width: windowWidth } = useWindowDimensions();
+  // The pre-rendered page has no window (width 0); hydration must draw the same, or React throws the
+  // page away (#418): every stroke, font and label is sized from this.
+  const hydrated = useHasHydrated();
+  const { width: realWindowWidth } = useWindowDimensions();
+  const windowWidth = hydrated ? realWindowWidth : 0;
   // A new map starts at the last map's size (both tabs' maps fill the same area) and the shared view,
   // so its first paint is already lined up: a freshly mounted map can't be moved before that paint.
   // The very first map starts from a guess; the shared view must not be decided from it.
