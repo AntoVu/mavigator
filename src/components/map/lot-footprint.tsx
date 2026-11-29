@@ -19,6 +19,8 @@ type LotFootprintProps = {
    * Highlight color used by the Parking tab.
    */
   color?: string;
+  /** May not park here: a dashed outline and a faint fill, so it doesn't rely on red alone. */
+  restricted?: boolean;
   /** A route's start or destination: a thick outline in that color over the fill. */
   highlightColor?: string;
   /** Too small to see or name: a dot at the center instead of the label. */
@@ -35,6 +37,7 @@ export function LotFootprint({
   outlines,
   center,
   color,
+  restricted,
   highlightColor,
   dot,
   onPress,
@@ -59,10 +62,11 @@ export function LotFootprint({
           key={index}
           points={points.map((p) => `${p.x},${p.y}`).join(' ')}
           fill={shapeColor}
-          fillOpacity={filled ? 0.5 : 0.18}
+          fillOpacity={restricted && !highlightColor ? 0.15 : filled ? 0.5 : 0.18}
           stroke={highlightColor ?? shapeColor}
           strokeOpacity={filled ? 1 : 0.5}
-          strokeWidth={(highlightColor ? 3 : 1) / unitPx}
+          strokeWidth={(highlightColor ? 3 : restricted ? 1.5 : 1) / unitPx}
+          strokeDasharray={restricted && !highlightColor ? [4 / unitPx, 3 / unitPx] : undefined}
           strokeLinejoin="round"
         />
       ))}

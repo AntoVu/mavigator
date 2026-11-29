@@ -69,12 +69,23 @@ export function LegendBox({ children }: { children: ReactNode }) {
 }
 
 /** One legend line: an icon in the color when the kind has one, else a plain swatch. */
-export function LegendRow({ color, label, icon }: { color: string; label: string; icon?: IconName }) {
+export function LegendRow({ color, label, icon, dashed }: { color: string; label: string; icon?: IconName; dashed?: boolean }) {
   const theme = useTheme();
 
   return (
     <View style={styles.row}>
-      {icon ? <Icon name={icon} color={color} size={14} /> : <View style={[styles.swatch, { backgroundColor: color }]} />}
+      {icon ? (
+        <Icon name={icon} color={color} size={14} />
+      ) : (
+        <View
+          style={[
+            styles.swatch,
+            dashed
+              ? { borderWidth: 1.5, borderStyle: 'dashed', borderColor: color, backgroundColor: `${color}26` }
+              : { backgroundColor: color },
+          ]}
+        />
+      )}
       <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
     </View>
   );

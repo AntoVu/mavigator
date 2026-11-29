@@ -9,7 +9,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { parseRoomQuery, searchBuildings } from '@/data/buildings';
 import { useTheme } from '@/hooks/use-theme';
-import { AMENITY_BADGE_COLOR, availableAmenities, matchAmenities, type AmenityId } from '@/routing/amenities';
+import { AMENITY_BADGE_COLOR, AMENITY_BADGE_TEXT, availableAmenities, matchAmenities, type AmenityId } from '@/routing/amenities';
 
 type MapSearchProps = {
   /** A building was picked: open its card. */
@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: AMENITY_BADGE_COLOR,
   },
-  badgeText: { color: '#ffffff', fontSize: 11, lineHeight: 14, fontWeight: '700' },
+  badgeText: { color: AMENITY_BADGE_TEXT, fontSize: 11, lineHeight: 14, fontWeight: '700' },
   pill: {
     flex: 1,
     flexDirection: 'row',

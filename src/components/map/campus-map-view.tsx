@@ -39,7 +39,7 @@ import { CAMPUS_POIS } from '@/data/campus-pois';
 import { CAMPUS_STREETS } from '@/data/campus-streets';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
-import { AMENITY_BADGE_COLOR } from '@/routing/amenities';
+import { AMENITY_BADGE_COLOR, AMENITY_BADGE_TEXT } from '@/routing/amenities';
 import type { CampusLot, Coordinate, PointOfInterest } from '@/types/map';
 
 /** The main roads' names, faded: placed once, since the streets never change while the app runs. */
@@ -89,6 +89,8 @@ type CampusMapViewProps = {
    * the neutral gray lot look. The Parking tab uses this to color lots by permit.
    */
   getLotColor?: (lot: CampusLot) => string | undefined;
+  /** Lots the chosen pass may not use now: drawn dashed (Parking tab). */
+  isLotRestricted?: (lot: CampusLot) => boolean;
   /**
    * A walking route to draw over the map, as the line's coordinates (RoutePlan.path from
    * @/routing/route). Omit for no route.
@@ -128,6 +130,7 @@ export function CampusMapView({
   onSelectLot,
   mutedBuildings = false,
   getLotColor,
+  isLotRestricted,
   route,
   onLongPressCoordinate,
   userLocation,
@@ -378,6 +381,7 @@ export function CampusMapView({
                 outlines={lot.footprints.map(projectPath)}
                 center={projectCoordinate(lot.labelAt ?? lot.coordinate)}
                 color={getLotColor?.(lot)}
+                restricted={isLotRestricted?.(lot)}
                 highlightColor={endColor(lot.id)}
                 dot={isMotorcycleStall(lot.id)}
                 unitPx={unitPx}
@@ -471,7 +475,7 @@ export function CampusMapView({
                     y={y - 7}
                     fontSize={badges.glyph.length > 1 ? 3.6 : 5}
                     fontWeight="700"
-                    fill="#ffffff"
+                    fill={AMENITY_BADGE_TEXT}
                     textAnchor="middle"
                     alignmentBaseline="central">
                     {badges.glyph}

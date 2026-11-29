@@ -38,6 +38,8 @@ export function amenityPlace(id: AmenityId, building?: { name: string }, room?: 
 
 /** UTA orange, as the indoor map's report marker: the badge on buildings and in the search's list. */
 export const AMENITY_BADGE_COLOR = '#F58025';
+/** Its letters: near-black, since white on that orange is only 2.8:1. */
+export const AMENITY_BADGE_TEXT = '#1A1A1A';
 
 /** Whether a route to this node finds the amenity. */
 export function hasAmenity(node: MapNode, id: AmenityId): boolean {

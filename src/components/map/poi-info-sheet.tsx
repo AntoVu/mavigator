@@ -2,7 +2,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { BuildingPreview } from '@/components/map/building-preview';
@@ -25,6 +25,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { showAlert } from '@/components/ui/alert';
 import { Chip } from '@/components/ui/chip';
+import { flickCloses, SNAP_BACK_SPRING, useDragVelocity } from '@/components/ui/drag-physics';
 import { Icon } from '@/components/ui/icon';
 import { RIPPLE } from '@/components/ui/ripple';
 import { POI_CATEGORY_LABELS } from '@/constants/poi-categories';
@@ -93,6 +94,7 @@ function PoiInfo({
   const hasInside = !outdoorOnly && hasIndoorData(poi.id);
   const aliasNames = buildingAliasNames(poi.id);
   const dragY = useSharedValue(0);
+  const speed = useDragVelocity();
   const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dragY.get() }] }));
   // Loaded as the popup opens, so Inside is usually ready by the time it is tapped.
   const { graph, ready, building } = useCampusGraph(hasInside ? poi.id : undefined);
@@ -112,13 +114,16 @@ function PoiInfo({
   const swipeDown = Gesture.Pan()
     .enabled(!report)
     .activeOffsetY(10)
+    .onStart(() => speed.start())
     .failOffsetX([-20, 20])
     .onUpdate((event) => {
       dragY.set(Math.max(0, event.translationY));
+      speed.sample(event.translationY);
     })
     .onEnd((event) => {
-      if (event.translationY > SWIPE_CLOSE_DISTANCE || event.velocityY > SWIPE_CLOSE_SPEED) scheduleOnRN(onClose);
-      else dragY.set(withTiming(0));
+      const velocity = speed.release();
+      if (flickCloses(event.translationY, velocity, SWIPE_CLOSE_DISTANCE)) scheduleOnRN(onClose);
+      else dragY.set(withSpring(0, { ...SNAP_BACK_SPRING, velocity }));
     });
   const markedRoom = report?.at ? roomAt(data?.plans[floor]?.rooms ?? [], report.at) : undefined;
 
@@ -381,7 +386,6 @@ function OutlineButton({
 const BACKDROP_OPACITY = 0.75;
 // A swipe down this far, or this fast (px/s), closes the popup.
 const SWIPE_CLOSE_DISTANCE = 80;
-const SWIPE_CLOSE_SPEED = 800;
 // The most of the screen the sheet may take while reporting.
 const REPORT_SHEET_FRACTION = 0.4;
 

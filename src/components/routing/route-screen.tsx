@@ -13,7 +13,6 @@ import { Icon } from '@/components/ui/icon';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Chip } from '@/components/ui/chip';
-import { ROUTE_COLORS } from '@/constants/routing';
 import { Spacing } from '@/constants/theme';
 import { findBuilding } from '@/data/buildings';
 import { CAMPUS_POIS } from '@/data/campus-pois';
@@ -195,11 +194,12 @@ export function RouteScreen({ target: wanted, title, indoorHref, backHref }: Rou
                 {...RIPPLE}
                 accessibilityRole="button"
                 onPress={() => router.push(indoorHref)}
-                style={[styles.insideButton, isInside && styles.insideNow]}>
-                <ThemedText type="smallBold" style={styles.insideButtonText}>
-                  {isInside ? `You're in ${destination?.name} · ` : ''}Go inside ▸{' '}
+                style={[styles.insideButton, { backgroundColor: theme.primary }, isInside && styles.insideNow]}>
+                <ThemedText type="smallBold" style={[styles.insideButtonText, { color: isInside ? '#fff' : theme.onPrimary }]}>
+                  {isInside ? `You're in ${destination?.name} · ` : ''}Go inside ·{' '}
                   {room.room ? `Room ${room.room}` : amenity ? amenityById(amenity)!.label : 'Inside'}
                 </ThemedText>
+                <Icon name="chevronRight" color={isInside ? '#fff' : theme.onPrimary} size={16} />
               </Pressable>
             ) : null}
           </>
@@ -320,12 +320,16 @@ const styles = StyleSheet.create({
   askRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.two },
   insideButton: {
     alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.one,
     marginTop: Spacing.two,
-    backgroundColor: ROUTE_COLORS.line,
     paddingHorizontal: Spacing.four,
     paddingVertical: Spacing.two,
     borderRadius: 999,
   },
-  insideButtonText: { color: '#fff', textAlign: 'center' },
-  insideNow: { alignSelf: 'stretch', backgroundColor: ROUTE_COLORS.start, paddingVertical: Spacing.three },
+  insideButtonText: { textAlign: 'center', flexShrink: 1 },
+  // You're there: green like the route's start, dark enough for white text (5:1).
+  insideNow: { alignSelf: 'stretch', backgroundColor: '#15803D', paddingVertical: Spacing.three },
 });

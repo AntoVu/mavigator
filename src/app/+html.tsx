@@ -56,7 +56,7 @@ export default function Root({ children }: PropsWithChildren) {
 // The background is the tab bar's color (backgroundElement), so anything showing past the app,
 // like the home-indicator area, reads as part of the tab bar. _layout.tsx keeps it in step with
 // the Settings theme after load; these media-query values cover the first paint.
-// Focus rings: text fields show their caret, so they get none (iOS Safari draws a blue box otherwise);
+// Focus rings: a focused text field gets an inset ring in the primary color instead of the browser's outline;
 // buttons keep theirs for keyboard users only (:focus-visible), not after a tap or click.
 // body::before: a dark fade behind the status bar so its white clock stays readable on light
 // screens. Its height is the top safe-area inset, so it only appears in the Home Screen app.
@@ -87,7 +87,10 @@ html, body {
 }
 /* react-native-web gives text fields the system font; they take the app's (ThemedText has it). */
 input, textarea { font-family: var(--font-display) !important; }
-input:focus, textarea:focus { outline: none; }
+input:focus, textarea:focus { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
+:root { --focus: ${Colors.light.primary}; }
+:root[data-theme='dark'] { --focus: ${Colors.dark.primary}; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --focus: ${Colors.dark.primary}; } }
 [tabindex]:focus:not(:focus-visible) { outline: none; }
 @supports (height: 100dvh) {
   html, body, #root { height: 100dvh; }
@@ -136,7 +139,6 @@ body::before {
   [tabindex='0']:not(input):not(textarea):not([aria-disabled='true']):hover {
     background-image: linear-gradient(var(--hover), var(--hover));
   }
-}
 }`;
 
 /*
