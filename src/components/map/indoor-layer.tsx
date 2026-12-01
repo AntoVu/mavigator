@@ -16,11 +16,34 @@ const ENTRANCE_RADIUS = 0.3;
 const OBJECT_RADIUS = 0.45;
 const GATE_WIDTH = 0.3;
 
-/** Room tints by type, the Indoor Digitizer's colors, so a plan looks the same in both. */
+/**
+ * Room colors by type. Ordinary rooms are a muted sand, calm but not gray, and a hue none of the
+ * others use: restrooms (men blue, women pink, all-gender teal), stairs violet, elevators orange,
+ * and pillars or filled-in walls in a warm stone.
+ */
 const ROOM_COLORS = {
-  light: { room: '#4D7C0F', restroom: '#C026D3', stairs: '#7C3AED', elevator: '#2563EB' },
-  dark: { room: '#A3E635', restroom: '#E879F9', stairs: '#A78BFA', elevator: '#60A5FA' },
+  light: {
+    room: '#A8824A',
+    label: '#5A4420',
+    'restroom-men': '#2563EB',
+    'restroom-women': '#DB2777',
+    'restroom-all': '#0D9488',
+    stairs: '#7C3AED',
+    elevator: '#EA580C',
+    solid: '#78716C',
+  },
+  dark: {
+    room: '#D2B07A',
+    label: '#EAD8B8',
+    'restroom-men': '#60A5FA',
+    'restroom-women': '#F472B6',
+    'restroom-all': '#2DD4BF',
+    stairs: '#A78BFA',
+    elevator: '#FB923C',
+    solid: '#A8A29E',
+  },
 };
+type RoomColorKey = keyof (typeof ROOM_COLORS)['light'];
 
 /** A hallway door's bar by its rule: red where nobody passes, amber staff only, blue one way. */
 const GATE_COLORS: Record<'light' | 'dark', Record<GateKind, string>> = {
@@ -76,9 +99,9 @@ export function IndoorLayer({ poiId, level, highlightRooms, onPressRoom }: Indoo
   const theme = useTheme();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = ROOM_COLORS[scheme];
-  // A room's color from its `use` (or an object's kind): restroom, stairs, elevator, else a numbered room.
+  // A room's color from its `use` (or an object's kind): a restroom by kind, stairs, elevator, else a numbered room.
   const colorOf = (use?: string) =>
-    use?.startsWith('restroom') ? colors.restroom : use === 'stairs' || use === 'elevator' ? colors[use] : colors.room;
+    use && use in colors && use !== 'label' && use !== 'solid' ? colors[use as RoomColorKey] : use === 'restroom' ? colors['restroom-all'] : colors.room;
   const data = useCampusGraph(poiId).building(poiId);
   const plan = data?.plans[level];
   const rooms = plan?.rooms ?? [];
@@ -132,7 +155,7 @@ export function IndoorLayer({ poiId, level, highlightRooms, onPressRoom }: Indoo
           fontSize={size}
           fontWeight={highlighted ? 'bold' : 'normal'}
           textAnchor="middle"
-          fill={highlight ?? colors.room}>
+          fill={highlight ?? colors.label}>
           {text}
         </Text>
       </G>
@@ -150,7 +173,7 @@ export function IndoorLayer({ poiId, level, highlightRooms, onPressRoom }: Indoo
             key={`room-${index}`}
             points={toAttr(room.ring)}
             fill={color}
-            fillOpacity={highlighted ? 0.18 : room.use ? 0.22 : 0.1}
+            fillOpacity={highlighted ? 0.18 : room.use ? 0.2 : 0.16}
             stroke={color}
             strokeWidth={highlighted ? WALL_WIDTH * 2 : WALL_WIDTH}
             strokeLinejoin="round"
@@ -162,10 +185,10 @@ export function IndoorLayer({ poiId, level, highlightRooms, onPressRoom }: Indoo
         <Polygon
           key={`solid-${index}`}
           points={toAttr(ring)}
-          fill={theme.text}
-          fillOpacity={0.35}
-          stroke={theme.text}
-          strokeOpacity={0.45}
+          fill={colors.solid}
+          fillOpacity={0.55}
+          stroke={colors.solid}
+          strokeOpacity={0.8}
           strokeWidth={WALL_WIDTH}
           strokeLinejoin="round"
         />
@@ -207,7 +230,7 @@ export function IndoorLayer({ poiId, level, highlightRooms, onPressRoom }: Indoo
           OBJECT_GLYPHS[object.kind] ?? (object.name ?? '?').charAt(0).toUpperCase(),
           object.at,
           OBJECT_RADIUS,
-          object.kind.startsWith('restroom') ? colors.restroom : undefined
+          object.kind.startsWith('restroom') ? colorOf(object.kind) : undefined
         )
       )}
       {typed.map((room, index) => {

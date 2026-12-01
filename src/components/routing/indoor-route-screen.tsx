@@ -4,13 +4,16 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FloorPicker } from '@/components/map/floor-picker';
+import { IndoorLoading } from '@/components/map/indoor-loading';
 import { IndoorMapView } from '@/components/map/indoor-map-view';
 import { MapDrawer, OVERLAY_EDGE, OverlayChip } from '@/components/map/map-overlays';
 import { UnmappedFloorNotice } from '@/components/map/unmapped-floor-notice';
 import { DirectionList } from '@/components/routing/route-directions';
+import { Icon } from '@/components/ui/icon';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { buildingLabel } from '@/data/buildings';
 import { useHasHydrated } from '@/hooks/use-has-hydrated';
 import { usePlaceRoute, type RouteTarget } from '@/hooks/use-place-route';
@@ -48,12 +51,11 @@ export function IndoorRouteScreen({ target: wanted, backHref }: IndoorRouteScree
   const indoor = legs?.indoor;
   // Back within this tab's stack; opened from elsewhere (or a deep link), to backHref.
   const goBack = () => (router.canDismiss() ? router.dismiss() : router.replace(backHref));
+  const theme = useTheme();
 
   const backChip = (
     <OverlayChip onPress={goBack} accessibilityLabel="Back" style={styles.backChip}>
-      <ThemedText type="smallBold" style={styles.backText}>
-        ‹
-      </ThemedText>
+      <Icon name="back" color={theme.text} size={22} />
     </OverlayChip>
   );
 
@@ -61,6 +63,16 @@ export function IndoorRouteScreen({ target: wanted, backHref }: IndoorRouteScree
     const wantedRoom = target && 'room' in target ? (target.room ?? '') : '';
     const lookingFor = target && 'amenity' in target ? amenityById(target.amenity)!.label : undefined;
     const unmappedFloor = destination && unmappedFloorOf(building(destination.id)?.plans, wantedRoom);
+    if (loading && destination) {
+      return (
+        <ThemedView style={[styles.container, { paddingTop: top + OVERLAY_EDGE }]}>
+          <View style={styles.missing}>{backChip}</View>
+          <View style={styles.loading}>
+            <IndoorLoading poi={destination} height={320} />
+          </View>
+        </ThemedView>
+      );
+    }
     return (
       <ThemedView style={[styles.container, { paddingTop: top + OVERLAY_EDGE }]}>
         <View style={styles.missing}>
@@ -160,6 +172,7 @@ export function IndoorRouteScreen({ target: wanted, backHref }: IndoorRouteScree
 const styles = StyleSheet.create({
   container: { flex: 1 },
   missing: { paddingHorizontal: OVERLAY_EDGE, gap: Spacing.three, alignItems: 'flex-start' },
+  loading: { flex: 1, justifyContent: 'center', paddingBottom: Spacing.six },
   // Leaves room on the right for the floor picker.
   topRow: {
     position: 'absolute',
@@ -171,7 +184,6 @@ const styles = StyleSheet.create({
   },
   // Under the top row, clear of the floor picker.
   noticeRow: { left: OVERLAY_EDGE, right: OVERLAY_EDGE + 48 },
-  backChip: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.one },
-  backText: { fontSize: 22, lineHeight: 28 },
+  backChip: { width: 44, height: 44, paddingHorizontal: 0, alignItems: 'center', justifyContent: 'center' },
   centered: { textAlign: 'center' },
 });

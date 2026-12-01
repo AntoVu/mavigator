@@ -28,6 +28,7 @@ export type LotEdit = ShapeOverride & { id?: string; label?: string; hidden?: bo
 
 export const TRACED_KINDS = [
   'academic',
+  'student',
   'administration',
   'misc',
   'outdoor',
@@ -65,7 +66,7 @@ export type MapEdits = {
 
 export const EMPTY_EDITS: MapEdits = { version: 1, osm: { buildings: {}, lots: {} }, traced: [] };
 
-const CLOSED_KINDS: readonly TracedKind[] = ['academic', 'administration', 'misc', 'outdoor', 'greek', 'residence', 'apartment', 'lot'];
+const CLOSED_KINDS: readonly TracedKind[] = ['academic', 'student', 'administration', 'misc', 'outdoor', 'greek', 'residence', 'apartment', 'lot'];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -164,7 +165,9 @@ export function resolveBuilding(
   if (edit?.hidden) return { status: 'hidden' };
 
   const osmKey = way.osmName.trim().toLowerCase();
-  const label = osmKey ? labelsByName[osmKey] : undefined;
+  // By OSM's name, else by the digitizer's (a building OSM leaves unnamed can still have labels).
+  const editKey = edit?.name?.trim().toLowerCase();
+  const label = (osmKey ? labelsByName[osmKey] : undefined) ?? (editKey ? labelsByName[editKey] : undefined);
   const name = edit?.name?.trim() || label?.name || way.osmName.trim();
   if (!name) return { status: 'unnamed' };
   // Naming a building in the digitizer is a deliberate choice to show it, so it overrides the
@@ -246,6 +249,7 @@ export function tracedFeatures(traced: TracedFeature[]) {
     const name = feature.name.trim();
     switch (feature.kind) {
       case 'academic':
+      case 'student':
       case 'administration':
       case 'misc':
       case 'outdoor':

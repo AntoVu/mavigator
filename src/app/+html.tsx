@@ -31,6 +31,9 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="apple-mobile-web-app-title" content="Mavigator" />
         <link rel="apple-touch-icon" href={`${base}/apple-touch-icon.png`} />
         <link rel="manifest" href={`${base}/manifest.webmanifest`} />
+        {/* Inter (OFL, public/fonts/Inter-OFL.txt): one variable file for every weight, preloaded so
+            the pre-rendered page paints in it rather than swapping fonts once the app loads. */}
+        <link rel="preload" href={`${base}/fonts/inter-latin-var.woff2`} as="font" type="font/woff2" crossOrigin="" />
         <ScrollViewStyleReset />
         <style dangerouslySetInnerHTML={{ __html: pageStyle + splashStyle }} />
         {/* The Settings theme, before the first frame, so the splash isn't the wrong color. */}
@@ -53,17 +56,41 @@ export default function Root({ children }: PropsWithChildren) {
 // The background is the tab bar's color (backgroundElement), so anything showing past the app,
 // like the home-indicator area, reads as part of the tab bar. _layout.tsx keeps it in step with
 // the Settings theme after load; these media-query values cover the first paint.
-// Focus rings: text fields show their caret, so they get none (iOS Safari draws a blue box otherwise);
+// Focus rings: a focused text field gets an inset ring in the primary color instead of the browser's outline;
 // buttons keep theirs for keyboard users only (:focus-visible), not after a tap or click.
 // body::before: a dark fade behind the status bar so its white clock stays readable on light
 // screens. Its height is the top safe-area inset, so it only appears in the Home Screen app.
 const pageStyle = `
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(${base}/fonts/inter-latin-var.woff2) format('woff2');
+}
+/* Greek letters (the Greek houses' labels), fetched only when a page uses them. */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(${base}/fonts/inter-greek-var.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* Map labels: react-native-svg text has no font (browsers fell back to a serif). paint-order puts a
+   label's halo (label-halo.ts) under its letters. */
+svg text { font-family: var(--font-display); paint-order: stroke; }
 html, body {
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
   background-color: ${Colors.light.backgroundElement};
 }
-input:focus, textarea:focus { outline: none; }
+/* react-native-web gives text fields the system font; they take the app's (ThemedText has it). */
+input, textarea { font-family: var(--font-display) !important; }
+input:focus, textarea:focus { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
+:root { --focus: ${Colors.light.primary}; }
+:root[data-theme='dark'] { --focus: ${Colors.dark.primary}; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --focus: ${Colors.dark.primary}; } }
 [tabindex]:focus:not(:focus-visible) { outline: none; }
 @supports (height: 100dvh) {
   html, body, #root { height: 100dvh; }
@@ -82,13 +109,15 @@ body::before {
 @media (prefers-color-scheme: dark) {
   html, body { background-color: ${Colors.dark.backgroundElement}; }
 }
-/* Press feedback for action buttons (marked data-ripple, components/ui/ripple.ts): a circle grows
-   from the middle, stays while held, fades on release. Drawn over the button and clipped to it. */
-:root { --press: rgba(0, 0, 0, 0.16); }
-:root[data-theme='dark'] { --press: rgba(255, 255, 255, 0.16); }
+/* Press feedback for action buttons (marked data-ripple, components/ui/ripple.ts): pressed, the
+   button sinks a little and darkens all at once; released, it springs back and the shade fades. The
+   press is instant so even a quick tap shows it; the release carries the motion. */
+:root { --press: rgba(0, 0, 0, 0.12); --hover: rgba(0, 0, 0, 0.045); }
+:root[data-theme='dark'] { --press: rgba(255, 255, 255, 0.14); --hover: rgba(255, 255, 255, 0.06); }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) { --press: rgba(255, 255, 255, 0.16); }
+  :root:not([data-theme]) { --press: rgba(255, 255, 255, 0.14); --hover: rgba(255, 255, 255, 0.06); }
 }
+[data-ripple] { transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); }
 [data-ripple]::after {
   content: '';
   position: absolute;
@@ -97,20 +126,19 @@ body::before {
   background: var(--press);
   pointer-events: none;
   opacity: 0;
-  clip-path: circle(71% at 50% 50%);
-  transition: opacity 0.3s ease-out;
+  transition: opacity 0.22s ease-out;
 }
-[data-ripple]:not([aria-disabled='true']):active::after {
-  opacity: 1;
-  transition: none;
-  animation: press-ripple 0.35s ease-out;
-}
-@keyframes press-ripple {
-  from { clip-path: circle(0% at 50% 50%); }
-  to { clip-path: circle(71% at 50% 50%); }
-}
+[data-ripple]:not([aria-disabled='true']):active { transform: scale(0.97); transition: none; }
+[data-ripple]:not([aria-disabled='true']):active::after { opacity: 1; transition: none; }
 @media (prefers-reduced-motion: reduce) {
-  [data-ripple]:active::after { animation: none; }
+  [data-ripple], [data-ripple]:active { transform: none; transition: none; }
+}
+/* Hover, mouse and trackpad only: anything pressable (react-native-web gives every Pressable
+   tabindex 0) gets a faint shade, layered over its own background so its shadow is kept. */
+@media (hover: hover) and (pointer: fine) {
+  [tabindex='0']:not(input):not(textarea):not([aria-disabled='true']):hover {
+    background-image: linear-gradient(var(--hover), var(--hover));
+  }
 }`;
 
 /*
@@ -153,7 +181,7 @@ html[data-theme='dark'] #splash { background: ${SPLASH_DARK}; color: #ffffff; }
 .splash-clip { position: absolute; left: 0; top: -30px; height: 60px; width: var(--splash-word, 260px); overflow: hidden; }
 .splash-word {
   display: inline-block; padding-left: 30px;
-  font: 800 44px/60px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font: 800 44px/60px Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   letter-spacing: -0.5px; white-space: nowrap;
   will-change: transform;
   animation: splash-word 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.85s both;

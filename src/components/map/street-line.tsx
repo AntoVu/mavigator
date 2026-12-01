@@ -24,7 +24,8 @@ export function StreetLine({ points }: StreetLineProps) {
     <Polyline
       points={pointsAttr}
       fill="none"
-      stroke={theme.backgroundSelected}
+      // Lighter than the land in both themes, the way map apps draw roads.
+      stroke={theme.surface}
       strokeWidth={3}
       strokeLinecap="round"
       strokeLinejoin="round"

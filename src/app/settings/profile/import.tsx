@@ -7,7 +7,6 @@ import { displayTime } from '@/components/settings/time-format';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { showAlert } from '@/components/ui/alert';
-import { ROUTE_COLORS } from '@/constants/routing';
 import { Spacing } from '@/constants/theme';
 import { parseMyMavSchedule } from '@/context/mymav-parser';
 import { formatDays, useSchedule, type AddClassInput } from '@/context/schedule-context';
@@ -97,8 +96,8 @@ export default function ImportMyMavScreen() {
               accessibilityRole="button"
               disabled={!text.trim()}
               onPress={() => setResult(parseMyMavSchedule(text, CAMPUS_POIS))}
-              style={[styles.button, styles.grow, !text.trim() && styles.dimmed]}>
-              <ThemedText style={styles.buttonText}>Read schedule</ThemedText>
+              style={[styles.button, { backgroundColor: theme.primary }, styles.grow, !text.trim() && styles.dimmed]}>
+              <ThemedText style={[styles.buttonText, { color: theme.onPrimary }]}>Read schedule</ThemedText>
             </Pressable>
             {/* Empties the box and its preview, to paste again from scratch. */}
             <Pressable
@@ -157,8 +156,8 @@ export default function ImportMyMavScreen() {
           ) : null}
 
           {fresh.length > 0 ? (
-            <Pressable {...RIPPLE} accessibilityRole="button" onPress={handleAdd} style={styles.button}>
-              <ThemedText style={styles.buttonText}>
+            <Pressable {...RIPPLE} accessibilityRole="button" onPress={handleAdd} style={[styles.button, { backgroundColor: theme.primary }]}>
+              <ThemedText style={[styles.buttonText, { color: theme.onPrimary }]}>
                 Add {fresh.length} class{fresh.length === 1 ? '' : 'es'}
               </ThemedText>
             </Pressable>
@@ -180,12 +179,11 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   button: {
-    backgroundColor: ROUTE_COLORS.line,
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',
   },
-  buttonText: { color: '#ffffff', fontWeight: '700', fontSize: 16 },
+  buttonText: { fontWeight: '700', fontSize: 16 },
   buttonRow: { flexDirection: 'row', gap: Spacing.two },
   grow: { flex: 1 },
   clearButton: { borderRadius: 10, paddingHorizontal: Spacing.four, justifyContent: 'center' },

@@ -6,9 +6,10 @@ import type { PoiCategory } from '@/types/map';
  */
 export const POI_CATEGORY_ORDER: readonly PoiCategory[] = [
   'academic',
+  'student',
   'administration',
-  'misc',
   'outdoor',
+  'misc',
   'greek',
   'residence',
   'apartment',
@@ -17,9 +18,10 @@ export const POI_CATEGORY_ORDER: readonly PoiCategory[] = [
 /** Full names, for the map legend and a building's info sheet. */
 export const POI_CATEGORY_LABELS: Record<PoiCategory, string> = {
   academic: 'Academic building',
-  administration: 'Administration',
+  student: 'Student life',
+  administration: 'Offices & services',
   misc: 'Other building',
-  outdoor: 'Athletics & outdoor',
+  outdoor: 'Athletics & recreation',
   greek: 'Fraternity or sorority',
   residence: 'On-campus residence',
   apartment: 'Nearby apartment',
@@ -28,9 +30,10 @@ export const POI_CATEGORY_LABELS: Record<PoiCategory, string> = {
 /** Short names, for a second line under a building's name. */
 export const POI_CATEGORY_NAMES: Record<PoiCategory, string> = {
   academic: 'Academic',
-  administration: 'Administration',
-  misc: 'Misc',
-  outdoor: 'Athletics & outdoor',
+  student: 'Student life',
+  administration: 'Offices & services',
+  misc: 'Other',
+  outdoor: 'Athletics & recreation',
   greek: 'Greek life',
   residence: 'Residence hall',
   apartment: 'Apartment',

@@ -57,7 +57,7 @@ export default function MapScreen() {
             onShowAmenity={setShowing}
           />
           {pinned ? (
-            <View style={[styles.banner, overlaySurface(theme.backgroundElement)]}>
+            <View style={[styles.banner, overlaySurface(theme)]}>
               <ThemedText type="small" themeColor="textSecondary" style={styles.bannerText}>
                 Using a dropped pin as your location
               </ThemedText>

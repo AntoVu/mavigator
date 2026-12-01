@@ -2,12 +2,14 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { BuildingPreview } from '@/components/map/building-preview';
 import { FloorPicker } from '@/components/map/floor-picker';
+import { IndoorLoading } from '@/components/map/indoor-loading';
 import { IndoorMapView } from '@/components/map/indoor-map-view';
+import { useCategoryColors } from '@/components/map/poi-marker';
 import { UnmappedFloorNotice } from '@/components/map/unmapped-floor-notice';
 import {
   REPORT_ENDPOINT,
@@ -23,6 +25,8 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { showAlert } from '@/components/ui/alert';
 import { Chip } from '@/components/ui/chip';
+import { flickCloses, SNAP_BACK_SPRING, useDragVelocity } from '@/components/ui/drag-physics';
+import { Icon } from '@/components/ui/icon';
 import { RIPPLE } from '@/components/ui/ripple';
 import { POI_CATEGORY_LABELS } from '@/constants/poi-categories';
 import { withOpacity } from '@/constants/schedule';
@@ -90,6 +94,7 @@ function PoiInfo({
   const hasInside = !outdoorOnly && hasIndoorData(poi.id);
   const aliasNames = buildingAliasNames(poi.id);
   const dragY = useSharedValue(0);
+  const speed = useDragVelocity();
   const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dragY.get() }] }));
   // Loaded as the popup opens, so Inside is usually ready by the time it is tapped.
   const { graph, ready, building } = useCampusGraph(hasInside ? poi.id : undefined);
@@ -101,6 +106,7 @@ function PoiInfo({
   const [room, setRoom] = useState<string | null>(null);
   const routable = room ? findRoomNode(graph, poi.id, room) !== null : false;
   const theme = useTheme();
+  const categoryColors = useCategoryColors();
   const { height: screenHeight } = useWindowDimensions();
   // Report a problem: what's wrong, where it is (a spot tapped on this floor) and an optional note.
   const [report, setReport] = useState<{ kind?: ReportKind; at?: Coordinate; note: string } | null>(null);
@@ -108,13 +114,16 @@ function PoiInfo({
   const swipeDown = Gesture.Pan()
     .enabled(!report)
     .activeOffsetY(10)
+    .onStart(() => speed.start())
     .failOffsetX([-20, 20])
     .onUpdate((event) => {
       dragY.set(Math.max(0, event.translationY));
+      speed.sample(event.translationY);
     })
     .onEnd((event) => {
-      if (event.translationY > SWIPE_CLOSE_DISTANCE || event.velocityY > SWIPE_CLOSE_SPEED) scheduleOnRN(onClose);
-      else dragY.set(withTiming(0));
+      const velocity = speed.release();
+      if (flickCloses(event.translationY, velocity, SWIPE_CLOSE_DISTANCE)) scheduleOnRN(onClose);
+      else dragY.set(withSpring(0, { ...SNAP_BACK_SPRING, velocity }));
     });
   const markedRoom = report?.at ? roomAt(data?.plans[floor]?.rooms ?? [], report.at) : undefined;
 
@@ -156,9 +165,7 @@ function PoiInfo({
       <View pointerEvents="box-none" style={styles.previewArea}>
         <ThemedView type="backgroundElement" style={styles.card}>
           {inside && !ready ? (
-            <ThemedText type="small" style={styles.loading}>
-              Loading the indoor map…
-            </ThemedText>
+            <IndoorLoading poi={poi} />
           ) : inside ? (
             <View style={styles.inside}>
               <IndoorMapView
@@ -211,12 +218,15 @@ function PoiInfo({
                 <ThemedText type="subtitle" style={styles.title}>
                   {poi.name}
                 </ThemedText>
-                <OutlineButton label="Report" tone="danger" accessibilityLabel="Report a problem" onPress={startReport} />
+                <OutlineButton label="Report" tone="quiet" accessibilityLabel="Report a problem" onPress={startReport} />
               </View>
-              <ThemedText type="small" themeColor="textSecondary">
-                {POI_CATEGORY_LABELS[poi.category]}
-                {poi.abbreviation ? ` · ${poi.abbreviation}` : ''}
-              </ThemedText>
+              <View style={styles.categoryRow}>
+                <Icon name={poi.category} color={categoryColors[poi.category]} size={16} />
+                <ThemedText type="small" themeColor="textSecondary">
+                  {POI_CATEGORY_LABELS[poi.category]}
+                  {poi.abbreviation ? ` · ${poi.abbreviation}` : ''}
+                </ThemedText>
+              </View>
               {aliasNames.length ? (
                 <ThemedText type="small" themeColor="textSecondary">
                   Also called {aliasNames.join(', ')}
@@ -234,8 +244,23 @@ function PoiInfo({
           <View style={styles.actions}>
             {hasInside ? (
               <>
-                <OutlineButton label="Outside" selected={!inside} onPress={() => setInside(false)} />
-                <OutlineButton label="Inside" selected={inside} onPress={() => setInside(true)} />
+                <View accessibilityRole="tablist" style={[styles.segmented, { backgroundColor: theme.backgroundSelected }]}>
+                  {(['Outside', 'Inside'] as const).map((label) => {
+                    const on = (label === 'Inside') === inside;
+                    return (
+                      <Pressable
+                        key={label}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: on }}
+                        onPress={() => setInside(label === 'Inside')}
+                        style={[styles.segment, on && [styles.segmentOn, { backgroundColor: theme.surface }]]}>
+                        <ThemedText type="smallBold" themeColor={on ? 'text' : 'textSecondary'}>
+                          {label}
+                        </ThemedText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </>
             ) : null}
             {report ? null : inside && room && routable ? (
@@ -327,12 +352,13 @@ function OutlineButton({
   label: string;
   onPress: () => void;
   selected?: boolean;
-  tone?: 'primary' | 'danger';
+  /** primary: the one filled button; quiet: text only (Report); none: outlined. */
+  tone?: 'primary' | 'quiet';
   disabled?: boolean;
   accessibilityLabel?: string;
 }) {
   const theme = useTheme();
-  const color = tone === 'danger' ? theme.danger : tone === 'primary' ? theme.primary : theme.text;
+  const color = tone === 'primary' ? theme.onPrimary : tone === 'quiet' ? theme.textSecondary : theme.text;
   return (
     <Pressable
       {...RIPPLE}
@@ -343,7 +369,9 @@ function OutlineButton({
       onPress={onPress}
       style={[
         styles.outline,
-        { borderColor: selected ? theme.text : color },
+        tone === 'primary'
+          ? { borderColor: theme.primary, backgroundColor: theme.primary }
+          : { borderColor: tone === 'quiet' ? 'transparent' : theme.border },
         selected && { backgroundColor: theme.text },
         disabled && styles.dimmed,
       ]}>
@@ -358,7 +386,6 @@ function OutlineButton({
 const BACKDROP_OPACITY = 0.75;
 // A swipe down this far, or this fast (px/s), closes the popup.
 const SWIPE_CLOSE_DISTANCE = 80;
-const SWIPE_CLOSE_SPEED = 800;
 // The most of the screen the sheet may take while reporting.
 const REPORT_SHEET_FRACTION = 0.4;
 
@@ -381,7 +408,6 @@ const styles = StyleSheet.create({
   floorPicker: { top: Spacing.two, right: Spacing.two },
   // Top left, clear of the floor picker.
   notice: { top: Spacing.two, left: Spacing.two, right: 64 },
-  loading: { textAlign: 'center' },
   sheet: {
     borderTopLeftRadius: Spacing.four,
     borderTopRightRadius: Spacing.four,
@@ -391,17 +417,21 @@ const styles = StyleSheet.create({
   sheetScroll: { flexGrow: 0 },
   sheetBody: { padding: Spacing.four, gap: Spacing.two },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  categoryRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { flex: 1 },
   // Outside, Inside and the destination on one row; wraps only on a very narrow screen.
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginTop: Spacing.one },
   outline: {
-    borderWidth: 2,
-    borderRadius: 18,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one + 2,
-    minHeight: 36,
+    borderWidth: 1.5,
+    borderRadius: 999,
+    paddingHorizontal: Spacing.three + 2,
+    paddingVertical: Spacing.two,
+    minHeight: 40,
     justifyContent: 'center',
   },
+  segmented: { flexDirection: 'row', borderRadius: 999, padding: 3 },
+  segment: { paddingHorizontal: Spacing.three, minHeight: 34, justifyContent: 'center', borderRadius: 999 },
+  segmentOn: { boxShadow: '0 1px 3px rgba(0, 0, 0, 0.15)' },
   kinds: { gap: Spacing.two },
   note: { borderRadius: 10, padding: Spacing.two, fontSize: 16, minHeight: 44, textAlignVertical: 'top' },
   reportActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: Spacing.two },

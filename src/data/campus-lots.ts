@@ -1107,12 +1107,16 @@ export const CAMPUS_LOTS: CampusLot[] = [
   {
     id: 'lot-36-upgrade',
     label: 'Lot 36 Upgrade',
-    coordinate: { lat: 32.73469, lng: -97.113213 },
+    coordinate: { lat: 32.734689, lng: -97.113213 },
     footprints: [
       [
         { lat: 32.735479, lng: -97.11345 },
         { lat: 32.735476, lng: -97.113155 },
+        { lat: 32.735416, lng: -97.113156 },
+        { lat: 32.735408, lng: -97.113152 },
         { lat: 32.735404, lng: -97.113146 },
+        { lat: 32.735406, lng: -97.113141 },
+        { lat: 32.735415, lng: -97.113133 },
         { lat: 32.735476, lng: -97.113132 },
         { lat: 32.735475, lng: -97.112952 },
         { lat: 32.733903, lng: -97.112974 },
@@ -1393,13 +1397,14 @@ export const CAMPUS_LOTS: CampusLot[] = [
   {
     id: 'lot-49-upgrade',
     label: 'Lot 49 Upgrade',
-    coordinate: { lat: 32.72652, lng: -97.112726 },
+    coordinate: { lat: 32.72652, lng: -97.112727 },
     footprints: [
       [
         { lat: 32.726882, lng: -97.113874 },
         { lat: 32.726877, lng: -97.113399 },
         { lat: 32.726753, lng: -97.112975 },
         { lat: 32.726681, lng: -97.112401 },
+        { lat: 32.726669, lng: -97.112191 },
         { lat: 32.726666, lng: -97.111973 },
         { lat: 32.726621, lng: -97.111733 },
         { lat: 32.726532, lng: -97.11148 },

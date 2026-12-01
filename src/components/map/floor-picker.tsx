@@ -2,7 +2,6 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'rea
 
 import { overlaySurface } from '@/components/map/map-legend';
 import { ThemedText } from '@/components/themed-text';
-import { ROUTE_COLORS } from '@/constants/routing';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -25,7 +24,7 @@ export function FloorPicker({ levels, selected, onSelect, style }: FloorPickerPr
     <View
       accessibilityRole="radiogroup"
       accessibilityLabel="Floor"
-      style={[styles.column, overlaySurface(theme.backgroundElement), style]}>
+      style={[styles.column, overlaySurface(theme), style]}>
       {[...levels].reverse().map((level) => {
         const isSelected = level === selected;
         return (
@@ -35,8 +34,8 @@ export function FloorPicker({ levels, selected, onSelect, style }: FloorPickerPr
             accessibilityLabel={level === 'B' ? 'Basement' : `Floor ${level}`}
             accessibilityState={{ selected: isSelected }}
             onPress={() => onSelect(level)}
-            style={[styles.button, isSelected && { backgroundColor: ROUTE_COLORS.line }]}>
-            <ThemedText type="smallBold" style={isSelected ? styles.selectedText : undefined}>
+            style={[styles.button, isSelected && { backgroundColor: theme.primary }]}>
+            <ThemedText type="smallBold" style={isSelected ? { color: theme.onPrimary } : undefined}>
               {level}
             </ThemedText>
           </Pressable>
@@ -56,5 +55,4 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   button: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  selectedText: { color: '#fff' },
 });

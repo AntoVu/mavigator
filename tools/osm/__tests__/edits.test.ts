@@ -65,6 +65,16 @@ describe('resolveBuilding', () => {
     expect(resolveBuilding({ wayId: 1, osmName: '' }, edits(), labels, excluded)).toEqual({ status: 'unnamed' });
   });
 
+  it('finds map-labels.ts labels by the digitizer name when OSM has none', () => {
+    const result = resolveBuilding(
+      { wayId: 1, osmName: '' },
+      edits({ buildings: { 1: { name: 'NEDDERMAN HALL' } } }),
+      labels,
+      excluded
+    );
+    expect(result).toMatchObject({ status: 'included', label: { abbreviation: 'NH', buildingCode: '677' } });
+  });
+
   it('brings an unnamed building in once the digitizer names it', () => {
     const result = resolveBuilding(
       { wayId: 1, osmName: '' },

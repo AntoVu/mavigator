@@ -71,7 +71,7 @@ export function Welcome() {
               accessibilityRole="button"
               onPress={() => (last ? close() : setPage(page + 1))}
               style={[styles.next, { backgroundColor: theme.primary }]}>
-              <ThemedText type="smallBold" style={styles.nextText}>
+              <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
                 {last ? 'Get started' : 'Next'}
               </ThemedText>
             </Pressable>
@@ -91,5 +91,4 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   buttons: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   next: { paddingHorizontal: Spacing.four, paddingVertical: Spacing.two, borderRadius: 999 },
-  nextText: { color: '#ffffff' },
 });

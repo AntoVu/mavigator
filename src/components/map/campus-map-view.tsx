@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
@@ -9,7 +9,9 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { BuildingFootprint } from '@/components/map/building-footprint';
 import { overlaySurface } from '@/components/map/map-legend';
 import { OVERLAY_EDGE } from '@/components/map/map-overlays';
-import { LotFootprint } from '@/components/map/lot-footprint';
+import { labelHalo } from '@/components/map/label-halo';
+import { placeLabels, wrapLabel, type LabelCandidate } from '@/components/map/label-placement';
+import { LOT_FONT_PX, LotFootprint } from '@/components/map/lot-footprint';
 import { containerPointToViewBox, getCoverSize } from '@/components/map/map-geometry';
 import {
   fitViewport,
@@ -35,15 +37,46 @@ import { ROUTE_COLORS } from '@/constants/routing';
 import { CAMPUS_LOTS } from '@/data/campus-lots';
 import { CAMPUS_POIS } from '@/data/campus-pois';
 import { CAMPUS_STREETS } from '@/data/campus-streets';
+import { useHasHydrated } from '@/hooks/use-has-hydrated';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
-import { AMENITY_BADGE_COLOR } from '@/routing/amenities';
+import { AMENITY_BADGE_COLOR, AMENITY_BADGE_TEXT } from '@/routing/amenities';
 import type { CampusLot, Coordinate, PointOfInterest } from '@/types/map';
 
 /** The main roads' names, faded: placed once, since the streets never change while the app runs. */
 const STREET_LABELS = streetLabels(CAMPUS_STREETS);
 
 const CAMPUS_CORE_POIS = CAMPUS_POIS.filter((poi) => CAMPUS_CORE_POI_IDS.includes(poi.id));
+
+// Label sizes on screen, in pixels: an abbreviation ("NH", "ΔΖ"), a full name, a street.
+const ABBREVIATION_PX = 13;
+const NAME_PX = 11.5;
+const STREET_PX = 10;
+/** Which labels win a collision first: teaching buildings, then offices and halls, and so on. */
+const CATEGORY_RANK: Record<PointOfInterest['category'], number> = {
+  academic: 6,
+  student: 5,
+  administration: 5,
+  residence: 4,
+  misc: 4,
+  greek: 3,
+  apartment: 3,
+  outdoor: 2,
+};
+
+/** A shape's bounding-box area in map units: within a rank, bigger places keep their labels. */
+function boxArea(rings: Coordinate[][]): number {
+  const points = rings.flatMap(projectPath);
+  if (points.length === 0) return 0;
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
+}
+
+/** What each building shows: its abbreviation, else its name on up to two lines. */
+function poiLines(poi: PointOfInterest): string[] {
+  return poi.abbreviation && poi.footprints.length > 0 ? [poi.abbreviation] : wrapLabel(poi.name);
+}
 
 type CampusMapViewProps = {
   pois: PointOfInterest[];
@@ -57,6 +90,8 @@ type CampusMapViewProps = {
    * the neutral gray lot look. The Parking tab uses this to color lots by permit.
    */
   getLotColor?: (lot: CampusLot) => string | undefined;
+  /** Lots the chosen pass may not use now: drawn dashed (Parking tab). */
+  isLotRestricted?: (lot: CampusLot) => boolean;
   /**
    * A walking route to draw over the map, as the line's coordinates (RoutePlan.path from
    * @/routing/route). Omit for no route.
@@ -96,6 +131,7 @@ export function CampusMapView({
   onSelectLot,
   mutedBuildings = false,
   getLotColor,
+  isLotRestricted,
   route,
   onLongPressCoordinate,
   userLocation,
@@ -109,7 +145,11 @@ export function CampusMapView({
   const wide = useWideLayout();
   const endColor = (id: string) =>
     id === routeEnds?.destination ? ROUTE_COLORS.destination : id === routeEnds?.start ? ROUTE_COLORS.start : undefined;
-  const { width: windowWidth } = useWindowDimensions();
+  // The pre-rendered page has no window (width 0); hydration must draw the same, or React throws the
+  // page away (#418): every stroke, font and label is sized from this.
+  const hydrated = useHasHydrated();
+  const { width: realWindowWidth } = useWindowDimensions();
+  const windowWidth = hydrated ? realWindowWidth : 0;
   // A new map starts at the last map's size (both tabs' maps fill the same area) and the shared view,
   // so its first paint is already lined up: a freshly mounted map can't be moved before that paint.
   // The very first map starts from a guess; the shared view must not be decided from it.
@@ -130,6 +170,11 @@ export function CampusMapView({
   // Plain numbers (not the objects above) so the gesture worklets capture
   // simple values: see getMaxTranslate().
   const baseWidth = baseSize.width;
+  // The zoom as screen pixels per map unit, updated when a gesture ends: labels and outlines are
+  // drawn at one size on screen from it (they grow with a pinch, then settle).
+  const [zoomScale, setZoomScale] = useState(initialTransform?.scale ?? 1);
+  // The page pre-rendered at build time has no window (width 0): fall back to 1 rather than divide by 0.
+  const unitPx = (baseWidth / CAMPUS_VIEWBOX.width) * zoomScale || 1;
   const baseHeight = baseSize.height;
   const containerWidth = containerSize.width;
   const containerHeight = containerSize.height;
@@ -142,6 +187,7 @@ export function CampusMapView({
   // and remembers where the map ended up, so the other tab's map opens there.
   const handleGestureEnd = (endScale: number, endX: number, endY: number) => {
     tapGuard.gestureEnded();
+    setZoomScale(endScale);
     mapViewportStore.set(
       viewportFromTransform(
         { scale: endScale, translateX: endX, translateY: endY },
@@ -237,7 +283,11 @@ export function CampusMapView({
     const viewport = mapViewportStore.getOrInit(() =>
       fitViewport(getContentBounds(CAMPUS_CORE_POIS, []), container)
     );
-    applyTransform(transformFromViewport(viewport, container));
+    const transform = transformFromViewport(viewport, container);
+    applyTransform(transform);
+    // Labels sized for this view before the first paint (the view store can't be subscribed to).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setZoomScale(transform.scale);
     // applyTransform only writes shared values, so it is left out of the dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFocused, hasLayout, containerWidth, containerHeight]);
@@ -250,10 +300,50 @@ export function CampusMapView({
     const container = { width: containerWidth, height: containerHeight };
     const target = transformFromViewport(focusViewport(flyTo, mapViewportStore.get(), container), container);
     mapViewportStore.set(viewportFromTransform(target, container));
-    animateTransform(target, () => onFlyEnd?.());
+    animateTransform(target, () => {
+      setZoomScale(target.scale);
+      onFlyEnd?.();
+    });
     // Only a new building starts a glide; the rest are read as they are then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flyTo]);
+
+  // Every building and lot name that could be drawn; a route's ends always are. On the Parking tab
+  // (lots colored) lot names outrank buildings.
+  const lotsFirst = !!getLotColor;
+  const startId = routeEnds?.start;
+  const destinationId = routeEnds?.destination;
+  const labelCandidates = useMemo((): LabelCandidate[] => {
+    const forced = (id: string) => id === startId || id === destinationId;
+    return [
+      ...pois.map((poi) => {
+        const { x, y } = projectCoordinate(poi.labelAt ?? poi.coordinate);
+        const lines = poiLines(poi);
+        return {
+          id: poi.id,
+          x,
+          y,
+          lines,
+          fontPx: lines.length === 1 && poi.abbreviation ? ABBREVIATION_PX : NAME_PX,
+          priority: (lotsFirst ? 0 : 10) + CATEGORY_RANK[poi.category] + Math.min(boxArea(poi.footprints), 1e6) / 1e6,
+          force: forced(poi.id),
+        };
+      }),
+      ...CAMPUS_LOTS.filter((lot) => !isMotorcycleStall(lot.id)).map((lot) => {
+        const { x, y } = projectCoordinate(lot.labelAt ?? lot.coordinate);
+        return {
+          id: lot.id,
+          x,
+          y,
+          lines: [lot.label],
+          fontPx: LOT_FONT_PX,
+          priority: (lotsFirst ? 10 : 0) + 1 + Math.min(boxArea(lot.footprints), 1e6) / 1e6,
+          force: forced(lot.id),
+        };
+      }),
+    ];
+  }, [pois, lotsFirst, startId, destinationId]);
+  const shownLabels = useMemo(() => placeLabels(labelCandidates, unitPx), [labelCandidates, unitPx]);
 
   return (
     <View
@@ -296,8 +386,11 @@ export function CampusMapView({
                 outlines={lot.footprints.map(projectPath)}
                 center={projectCoordinate(lot.labelAt ?? lot.coordinate)}
                 color={getLotColor?.(lot)}
+                restricted={isLotRestricted?.(lot)}
                 highlightColor={endColor(lot.id)}
                 dot={isMotorcycleStall(lot.id)}
+                unitPx={unitPx}
+                showLabel={shownLabels.has(lot.id)}
                 onPress={lotPressHandler ? () => lotPressHandler(lot) : undefined}
               />
             ))}
@@ -311,6 +404,7 @@ export function CampusMapView({
                   onPress={poiPressHandler}
                   muted={mutedBuildings}
                   highlightColor={endColor(poi.id)}
+                  unitPx={unitPx}
                 />
               ))
             )}
@@ -321,12 +415,12 @@ export function CampusMapView({
                 x={label.x}
                 y={label.y}
                 transform={`rotate(${label.angle} ${label.x} ${label.y})`}
-                fontSize={4.5}
-                fontWeight="600"
+                fontSize={STREET_PX / unitPx}
+                fontWeight="500"
                 fill={theme.textSecondary}
-                fillOpacity={0.7}
                 textAnchor="middle"
-                alignmentBaseline="central">
+                alignmentBaseline="central"
+                {...labelHalo(theme.backgroundElement, 3 / unitPx)}>
                 {label.text}
               </SvgText>
             ))}
@@ -367,6 +461,9 @@ export function CampusMapView({
                   onPress={poiPressHandler}
                   muted={mutedBuildings && !endColor(poi.id)}
                   showDot={poi.footprints.length === 0}
+                  unitPx={unitPx}
+                  lines={shownLabels.has(poi.id) ? poiLines(poi) : undefined}
+                  fontPx={poiLines(poi).length === 1 && poi.abbreviation ? ABBREVIATION_PX : NAME_PX}
                 />
               );
             })}
@@ -383,7 +480,7 @@ export function CampusMapView({
                     y={y - 7}
                     fontSize={badges.glyph.length > 1 ? 3.6 : 5}
                     fontWeight="700"
-                    fill="#ffffff"
+                    fill={AMENITY_BADGE_TEXT}
                     textAnchor="middle"
                     alignmentBaseline="central">
                     {badges.glyph}
@@ -397,7 +494,7 @@ export function CampusMapView({
       </GestureDetector>
       {/* A mouse has no pinch: zoom buttons at the lower right on a wide window (the panels are on the left). */}
       {wide ? (
-        <View style={[styles.zoom, overlaySurface(theme.backgroundElement)]}>
+        <View style={[styles.zoom, overlaySurface(theme)]}>
           {([['Zoom in', '+', ZOOM_STEP], ['Zoom out', '−', 1 / ZOOM_STEP]] as const).map(([label, glyph, factor]) => (
             <Pressable
               key={label}
