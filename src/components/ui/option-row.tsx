@@ -5,6 +5,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { withOpacity } from '@/constants/schedule';
 import { useTheme } from '@/hooks/use-theme';
+import { HOVER_FILL } from '@/components/ui/ripple';
 
 type OptionRowProps = {
   label: string;
@@ -23,11 +24,13 @@ export function OptionRow({ label, description, selected, onPress, role = 'radio
   const theme = useTheme();
   return (
     <Pressable
+      {...HOVER_FILL}
       accessibilityRole={role}
       aria-checked={role === 'checkbox' ? selected : undefined}
       aria-selected={role === 'radio' ? selected : undefined}
       accessibilityLabel={label}
-      onPress={onPress}>
+      onPress={onPress}
+      style={styles.pressable}>
       <ThemedView
         type="backgroundElement"
         style={[styles.option, { borderColor: selected && role === 'radio' ? theme.primary : 'transparent' }]}>
@@ -58,12 +61,13 @@ export function OptionRow({ label, description, selected, onPress, role = 'radio
 }
 
 const styles = StyleSheet.create({
+  // The rounding is repeated here so the hover shade has the same corners.
+  pressable: { borderRadius: 12, marginBottom: Spacing.two },
   option: {
     paddingVertical: Spacing.three,
     paddingHorizontal: Spacing.three,
     borderRadius: 12,
     borderWidth: 1.5,
-    marginBottom: Spacing.two,
   },
   row: {
     flexDirection: 'row',

@@ -16,6 +16,7 @@ import { buildingLabel } from '@/data/buildings';
 import { formatDistance, formatDuration } from '@/routing/format';
 import { useDistanceUnit } from '@/state/distance-unit';
 import { useTimeFormat } from '@/state/time-format';
+import { HOVER_FILL } from '@/components/ui/ripple';
 
 export { CLASS_FLAG_COLORS, getClassFlagColor };
 
@@ -67,13 +68,15 @@ export function ClassListItem({
 
   return (
     <Pressable
+      {...HOVER_FILL}
       onPress={() => onPress(scheduleClass)}
       accessibilityRole="button"
       {...(selection && {
         accessibilityRole: 'checkbox' as const,
         accessibilityLabel: scheduleClass.courseCode,
         accessibilityState: { checked: selection.selected },
-      })}>
+      })}
+      style={styles.pressable}>
       <ThemedView
         type="backgroundElement"
         testID="class-card"
@@ -136,6 +139,8 @@ export function ClassListItem({
 }
 
 const styles = StyleSheet.create({
+  // The card's rounding, so the hover shade has the same corners.
+  pressable: { borderRadius: Spacing.three },
   card: {
     borderRadius: Spacing.three,
     overflow: 'hidden',

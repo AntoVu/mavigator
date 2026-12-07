@@ -21,6 +21,7 @@ import { formatDays, useSchedule } from '@/context/schedule-context';
 import { buildingLabel } from '@/data/buildings';
 import { useTheme } from '@/hooks/use-theme';
 import { useTimeFormat } from '@/state/time-format';
+import { RIPPLE } from '@/components/ui/ripple';
 
 export default function ProfileScheduleScreen() {
   const router = useRouter();
@@ -111,6 +112,7 @@ export default function ProfileScheduleScreen() {
 
               <View style={styles.removeContainer}>
                 <Pressable
+                  {...RIPPLE}
                   accessibilityRole="button"
                   accessibilityLabel={`Remove ${item.courseCode}`}
                   style={[styles.removeButton, { backgroundColor: theme.danger }]}

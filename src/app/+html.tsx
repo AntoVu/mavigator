@@ -52,7 +52,9 @@ export default function Root({ children }: PropsWithChildren) {
 // overscroll-behavior: no pull-to-refresh or rubber-banding while panning the map.
 // Height: in the Home Screen app (black-translucent status bar) iOS makes ScrollViewStyleReset's
 // `height: 100%` come up short of the screen, leaving a strip under the tab bar. 100dvh is the
-// real visible height there, and the same as 100% in a normal browser tab.
+// real visible height there, and the same as 100% in a normal browser tab. Except at launch: there
+// iOS starts the page a status bar short (~59 pt more gap under the tab bar) until something makes it
+// re-measure (opening a sheet did), so themeScript sets --app-height from the screen instead.
 // The background is the tab bar's color (backgroundElement), so anything showing past the app,
 // like the home-indicator area, reads as part of the tab bar. _layout.tsx keeps it in step with
 // the Settings theme after load; these media-query values cover the first paint.
@@ -93,7 +95,7 @@ input:focus, textarea:focus { outline: none; box-shadow: inset 0 0 0 2px var(--f
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) { --focus: ${Colors.dark.primary}; } }
 [tabindex]:focus:not(:focus-visible) { outline: none; }
 @supports (height: 100dvh) {
-  html, body, #root { height: 100dvh; }
+  html, body, #root { height: var(--app-height, 100dvh); }
 }
 body::before {
   content: '';
@@ -118,7 +120,10 @@ body::before {
   :root:not([data-theme]) { --press: rgba(255, 255, 255, 0.14); --hover: rgba(255, 255, 255, 0.06); }
 }
 [data-ripple] { transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); }
-[data-ripple]::after {
+/* One overlay for hover and press, above the button's own children, so it shows even where an inner
+   view draws the background (Settings rows, cards). Rounded like the button (put borderRadius on the
+   Pressable itself). */
+[data-ripple]::after, [data-hover='fill']::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -128,17 +133,17 @@ body::before {
   opacity: 0;
   transition: opacity 0.22s ease-out;
 }
+/* Hover, mouse and trackpad only (ripple.ts says which kind each pressable is). */
+@media (hover: hover) and (pointer: fine) {
+  [data-hover='fill']:not([aria-disabled='true']):hover::after { background: var(--hover); opacity: 1; transition-duration: 0.12s; }
+  [data-hover='text']:not([aria-disabled='true']):hover * { text-decoration: underline; }
+  [data-hover='grab']:hover [data-grab-handle] { opacity: 0.75 !important; }
+}
 [data-ripple]:not([aria-disabled='true']):active { transform: scale(0.97); transition: none; }
-[data-ripple]:not([aria-disabled='true']):active::after { opacity: 1; transition: none; }
+[data-ripple]:not([aria-disabled='true']):active::after { background: var(--press); opacity: 1; transition: none; }
 @media (prefers-reduced-motion: reduce) {
   [data-ripple], [data-ripple]:active { transform: none; transition: none; }
 }
-/* Hover, mouse and trackpad only: anything pressable (react-native-web gives every Pressable
-   tabindex 0) gets a faint shade, layered over its own background so its shadow is kept. */
-@media (hover: hover) and (pointer: fine) {
-  [tabindex='0']:not(input):not(textarea):not([aria-disabled='true']):hover {
-    background-image: linear-gradient(var(--hover), var(--hover));
-  }
 }`;
 
 /*
@@ -210,7 +215,22 @@ const themeScript = `document.addEventListener('touchstart', function () {}, { p
 try {
   var theme = JSON.parse(localStorage.getItem('themePreference') || 'null');
   if (theme === 'dark' || theme === 'light') document.documentElement.setAttribute('data-theme', theme);
-} catch (e) {}`;
+} catch (e) {}
+// iPhone Home Screen app: it always fills the screen, so size the app from the screen rather than the
+// viewport iOS reports at launch (a status bar short). Only when the window is the screen's full width
+// (not an iPad split view); elsewhere 100dvh stays.
+if (navigator.standalone) {
+  var fitScreen = function () {
+    var landscape = window.innerWidth > window.innerHeight;
+    var short = Math.min(screen.width, screen.height);
+    var long = Math.max(screen.width, screen.height);
+    var style = document.documentElement.style;
+    if (window.innerWidth === (landscape ? long : short)) style.setProperty('--app-height', (landscape ? short : long) + 'px');
+    else style.removeProperty('--app-height');
+  };
+  fitScreen();
+  window.addEventListener('resize', fitScreen);
+}`;
 
 // Measures the word so the finished logo is centered, and defines the hide _layout.tsx calls.
 const splashScript = `(function () {

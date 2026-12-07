@@ -4,6 +4,7 @@ import { overlaySurface } from '@/components/map/map-legend';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { HOVER_FILL } from '@/components/ui/ripple';
 
 type FloorPickerProps = {
   /** Bottom to top, as buildingLevels returns them. */
@@ -29,6 +30,7 @@ export function FloorPicker({ levels, selected, onSelect, style }: FloorPickerPr
         const isSelected = level === selected;
         return (
           <Pressable
+            {...HOVER_FILL}
             key={level}
             accessibilityRole="radio"
             accessibilityLabel={level === 'B' ? 'Basement' : `Floor ${level}`}

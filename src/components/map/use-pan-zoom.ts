@@ -71,11 +71,11 @@ export function usePanZoom({
   // started it, so the tap guard and the saved view hear about it.
   const stopGlide = () => {
     'worklet';
-    if (glidingAxes.value === 0) return;
-    glidingAxes.value = 0;
-    translateX.value = translateX.value;
-    translateY.value = translateY.value;
-    scheduleOnRN(onGestureEnd, scale.value, translateX.value, translateY.value);
+    if (glidingAxes.get() === 0) return;
+    glidingAxes.set(0);
+    translateX.set(translateX.get());
+    translateY.set(translateY.get());
+    scheduleOnRN(onGestureEnd, scale.get(), translateX.get(), translateY.get());
   };
 
   // One finger pans. Two-finger movement is handled by the pinch gesture
@@ -86,58 +86,52 @@ export function usePanZoom({
     .minDistance(4)
     .onBegin(stopGlide)
     .onStart(() => {
-      savedTranslateX.value = translateX.value;
-      savedTranslateY.value = translateY.value;
+      savedTranslateX.set(translateX.get());
+      savedTranslateY.set(translateY.get());
       scheduleOnRN(onGestureStart);
     })
     .onUpdate((event) => {
       const { x: maxTranslateX, y: maxTranslateY } = getMaxTranslate(
-        scale.value,
+        scale.get(),
         baseWidth,
         baseHeight,
         containerWidth,
         containerHeight,
         panSlack
       );
-      translateX.value = Math.min(
-        Math.max(savedTranslateX.value + event.translationX, -maxTranslateX),
-        maxTranslateX
-      );
-      translateY.value = Math.min(
-        Math.max(savedTranslateY.value + event.translationY, -maxTranslateY),
-        maxTranslateY
-      );
+      translateX.set(Math.min(Math.max(savedTranslateX.get() + event.translationX, -maxTranslateX), maxTranslateX));
+      translateY.set(Math.min(Math.max(savedTranslateY.get() + event.translationY, -maxTranslateY), maxTranslateY));
     })
     .onEnd((event) => {
       if (Math.hypot(event.velocityX, event.velocityY) < FLING_MIN_SPEED) {
-        scheduleOnRN(onGestureEnd, scale.value, translateX.value, translateY.value);
+        scheduleOnRN(onGestureEnd, scale.get(), translateX.get(), translateY.get());
         return;
       }
-      const { x: maxX, y: maxY } = getMaxTranslate(scale.value, baseWidth, baseHeight, containerWidth, containerHeight, panSlack);
+      const { x: maxX, y: maxY } = getMaxTranslate(scale.get(), baseWidth, baseHeight, containerWidth, containerHeight, panSlack);
       // The swipe ends (view saved, taps allowed) once both axes stop. A glide cut short by
       // stopGlide or a jump ends unfinished, and whatever cut it reports the end instead.
       const settled = (finished?: boolean) => {
         'worklet';
-        if (!finished || glidingAxes.value === 0) return;
-        glidingAxes.value -= 1;
-        if (glidingAxes.value === 0) scheduleOnRN(onGestureEnd, scale.value, translateX.value, translateY.value);
+        if (!finished || glidingAxes.get() === 0) return;
+        glidingAxes.set(glidingAxes.get() - 1);
+        if (glidingAxes.get() === 0) scheduleOnRN(onGestureEnd, scale.get(), translateX.get(), translateY.get());
       };
       const decay = { deceleration: FLING_DECELERATION };
-      glidingAxes.value = 2;
-      translateX.value = withDecay({ ...decay, velocity: event.velocityX, clamp: [-maxX, maxX] }, settled);
-      translateY.value = withDecay({ ...decay, velocity: event.velocityY, clamp: [-maxY, maxY] }, settled);
+      glidingAxes.set(2);
+      translateX.set(withDecay({ ...decay, velocity: event.velocityX, clamp: [-maxX, maxX] }, settled));
+      translateY.set(withDecay({ ...decay, velocity: event.velocityY, clamp: [-maxY, maxY] }, settled));
     });
 
   // Zoom about the point between the fingers (math in map-geometry.ts).
   const pinchGesture = Gesture.Pinch()
     .onBegin(stopGlide)
     .onStart((event) => {
-      savedScale.value = scale.value;
-      savedTranslateX.value = translateX.value;
-      savedTranslateY.value = translateY.value;
-      pinchStartFocalX.value = event.focalX;
-      pinchStartFocalY.value = event.focalY;
-      pinchReleased.value = false;
+      savedScale.set(scale.get());
+      savedTranslateX.set(translateX.get());
+      savedTranslateY.set(translateY.get());
+      pinchStartFocalX.set(event.focalX);
+      pinchStartFocalY.set(event.focalY);
+      pinchReleased.set(false);
       scheduleOnRN(onGestureStart);
     })
     .onUpdate((event) => {
@@ -146,18 +140,18 @@ export function usePanZoom({
       // Latch and ignore the rest of this pinch, so a slightly staggered
       // release just leaves the map where the two-finger gesture ended.
       if (event.numberOfPointers < 2) {
-        pinchReleased.value = true;
+        pinchReleased.set(true);
       }
-      if (pinchReleased.value) {
+      if (pinchReleased.get()) {
         return;
       }
 
       const next = computeFocalZoom({
-        savedScale: savedScale.value,
-        savedTranslateX: savedTranslateX.value,
-        savedTranslateY: savedTranslateY.value,
-        startFocalX: pinchStartFocalX.value,
-        startFocalY: pinchStartFocalY.value,
+        savedScale: savedScale.get(),
+        savedTranslateX: savedTranslateX.get(),
+        savedTranslateY: savedTranslateY.get(),
+        startFocalX: pinchStartFocalX.get(),
+        startFocalY: pinchStartFocalY.get(),
         focalX: event.focalX,
         focalY: event.focalY,
         pinchScale: event.scale,
@@ -169,12 +163,12 @@ export function usePanZoom({
         maxScale,
         panSlack,
       });
-      scale.value = next.scale;
-      translateX.value = next.translateX;
-      translateY.value = next.translateY;
+      scale.set(next.scale);
+      translateX.set(next.translateX);
+      translateY.set(next.translateY);
     })
     .onEnd(() => {
-      scheduleOnRN(onGestureEnd, scale.value, translateX.value, translateY.value);
+      scheduleOnRN(onGestureEnd, scale.get(), translateX.get(), translateY.get());
     });
 
   /**
@@ -183,18 +177,18 @@ export function usePanZoom({
    * hook has captured it.
    */
   const endGlide = () => {
-    if (glidingAxes.value === 0) return;
-    glidingAxes.value = 0;
-    onGestureEnd(scale.value, translateX.value, translateY.value);
+    if (glidingAxes.get() === 0) return;
+    glidingAxes.set(0);
+    onGestureEnd(scale.get(), translateX.get(), translateY.get());
   };
   const applyTransform = (next: MapTransform) => {
     endGlide();
-    scale.value = next.scale;
-    savedScale.value = next.scale;
-    translateX.value = next.translateX;
-    translateY.value = next.translateY;
-    savedTranslateX.value = next.translateX;
-    savedTranslateY.value = next.translateY;
+    scale.set(next.scale);
+    savedScale.set(next.scale);
+    translateX.set(next.translateX);
+    translateY.set(next.translateY);
+    savedTranslateX.set(next.translateX);
+    savedTranslateY.set(next.translateY);
   };
 
   /**
@@ -204,19 +198,19 @@ export function usePanZoom({
   const animateTransform = (next: MapTransform, onDone: () => void, duration = FLY_MS) => {
     endGlide();
     const timing = { duration };
-    savedScale.value = next.scale;
-    savedTranslateX.value = next.translateX;
-    savedTranslateY.value = next.translateY;
-    scale.value = withTiming(next.scale, timing);
-    translateX.value = withTiming(next.translateX, timing);
-    translateY.value = withTiming(next.translateY, timing, () => scheduleOnRN(onDone));
+    savedScale.set(next.scale);
+    savedTranslateX.set(next.translateX);
+    savedTranslateY.set(next.translateY);
+    scale.set(withTiming(next.scale, timing));
+    translateX.set(withTiming(next.translateX, timing));
+    translateY.set(withTiming(next.translateY, timing, () => scheduleOnRN(onDone)));
   };
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
-      { translateX: translateX.value },
-      { translateY: translateY.value },
-      { scale: scale.value },
+      { translateX: translateX.get() },
+      { translateY: translateY.get() },
+      { scale: scale.get() },
     ],
   }));
 
@@ -234,9 +228,9 @@ export function usePanZoom({
   // The pan/zoom after zooming by `factor` about a container point, within the limits.
   const zoomedAbout = (factor: number, x: number, y: number) =>
     computeFocalZoom({
-      savedScale: scale.value,
-      savedTranslateX: translateX.value,
-      savedTranslateY: translateY.value,
+      savedScale: scale.get(),
+      savedTranslateX: translateX.get(),
+      savedTranslateY: translateY.get(),
       startFocalX: x,
       startFocalY: y,
       focalX: x,
@@ -256,7 +250,7 @@ export function usePanZoom({
       const rect = (wheelRef.current as unknown as HTMLElement).getBoundingClientRect();
       onGestureStart();
       applyTransform(zoomedAbout(wheelZoomFactor(event.deltaY, event.deltaMode, event.ctrlKey), event.clientX - rect.left, event.clientY - rect.top));
-      onGestureEnd(scale.value, translateX.value, translateY.value);
+      onGestureEnd(scale.get(), translateX.get(), translateY.get());
     };
   });
   useEffect(() => {
@@ -270,7 +264,7 @@ export function usePanZoom({
   /** Glides in (factor > 1) or out about the middle of the view: the zoom buttons. */
   const zoomBy = (factor: number) =>
     animateTransform(zoomedAbout(factor, containerWidth / 2, containerHeight / 2), () =>
-      onGestureEnd(scale.value, translateX.value, translateY.value),
+      onGestureEnd(scale.get(), translateX.get(), translateY.get()),
       STEP_MS
     );
 

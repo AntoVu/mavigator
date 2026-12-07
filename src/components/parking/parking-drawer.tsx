@@ -73,7 +73,7 @@ export function ParkingDrawer({
             <ThemedText type="smallBold" numberOfLines={1} style={styles.chipText}>
               {none ? 'Choose a pass' : permitLabel}
             </ThemedText>
-            <Icon name="chevronDown" color={theme.textSecondary} size={16} />
+            <Icon name="chevronUpDown" color={theme.textSecondary} size={16} />
           </View>
         </OverlayChip>
         {target ? (

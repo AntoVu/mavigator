@@ -1,6 +1,6 @@
 import { Circle, G, Polygon, Text as SvgText } from 'react-native-svg';
 
-import { labelHalo } from '@/components/map/label-halo';
+import { keepLabelSize, labelHalo } from '@/components/map/label-halo';
 
 import { useTheme } from '@/hooks/use-theme';
 
@@ -76,6 +76,7 @@ export function LotFootprint({
           cx={center.x}
           cy={center.y}
           r={4 / unitPx}
+          {...keepLabelSize(center.x, center.y)}
           fill={shapeColor}
           fillOpacity={filled ? 0.9 : 0.5}
           stroke={highlightColor ?? theme.background}
@@ -90,6 +91,7 @@ export function LotFootprint({
           fill={filled ? theme.text : theme.textSecondary}
           textAnchor="middle"
           alignmentBaseline="middle"
+          {...keepLabelSize(center.x, center.y)}
           {...labelHalo(theme.backgroundElement, 3 / unitPx)}>
           {label}
         </SvgText>

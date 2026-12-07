@@ -69,5 +69,7 @@ export function useDragVelocity() {
 
 /** Springing back after a drag: a little bounce, since a throw put it in motion (Apple's sheets use 0.8). */
 export const SNAP_BACK_SPRING = { dampingRatio: 0.8, duration: 350 } as const;
+/** Panels opening (the map drawer's height, legend and search info): a touch of give, barely any bounce. */
+export const PANEL_SPRING = { damping: 26, stiffness: 240 } as const;
 /** Leaving the screen: no bounce, or it would peek back up. */
 export const DISMISS_SPRING = { dampingRatio: 1, duration: 300 } as const;

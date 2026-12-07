@@ -15,7 +15,7 @@ import { useHasHydrated } from '@/hooks/use-has-hydrated';
 import { useTheme } from '@/hooks/use-theme';
 import { CONTENT_MAX_WIDTH } from '@/hooks/use-wide-layout';
 import type { ScheduleClass } from '@/types/schedule';
-import { RIPPLE } from '@/components/ui/ripple';
+import { HOVER_TEXT, RIPPLE } from '@/components/ui/ripple';
 
 export default function ScheduleScreen() {
   const router = useRouter();
@@ -77,6 +77,7 @@ export default function ScheduleScreen() {
           <View style={styles.headerActions}>
             {isEditing ? (
               <Pressable
+                {...HOVER_TEXT}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: selected.length !== 1 }}
                 disabled={selected.length !== 1}
@@ -90,6 +91,7 @@ export default function ScheduleScreen() {
             ) : null}
             {isEditing ? (
               <Pressable
+                {...HOVER_TEXT}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: selected.length === 0 }}
                 disabled={selected.length === 0}
@@ -103,6 +105,7 @@ export default function ScheduleScreen() {
             ) : null}
             {isEditing || classes.length > 0 ? (
               <Pressable
+                {...HOVER_TEXT}
                 accessibilityRole="button"
                 onPress={isEditing ? finishEditing : () => setIsEditing(true)}
                 hitSlop={8}>
@@ -158,6 +161,7 @@ export default function ScheduleScreen() {
                   </ThemedText>
                 </Pressable>
                 <Pressable
+                  {...HOVER_TEXT}
                   accessibilityRole="link"
                   hitSlop={8}
                   onPress={() => router.push('/schedule/import')}>

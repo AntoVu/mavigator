@@ -33,7 +33,7 @@ import { avoidCrowdsStore, useAvoidCrowds } from '@/state/avoid-crowds';
 import { useDistanceUnit, type DistanceUnit } from '@/state/distance-unit';
 import { dropPin } from '@/state/start-point';
 import { useUserLocation } from '@/state/user-location';
-import { RIPPLE } from '@/components/ui/ripple';
+import { HOVER_FILL, RIPPLE } from '@/components/ui/ripple';
 
 type RouteScreenProps = {
   /** Where to; null when the class or place it came from no longer exists. */
@@ -123,7 +123,7 @@ export function RouteScreen({ target: wanted, title, indoorHref, backHref }: Rou
               <ThemedText type="smallBold" numberOfLines={1} style={styles.chipText}>
                 {start ? `From ${start.label}` : 'Choose a start'}
               </ThemedText>
-              <Icon name="chevronDown" color={theme.textSecondary} size={16} />
+              <Icon name="chevronUpDown" color={theme.textSecondary} size={16} />
             </View>
           </OverlayChip>
         ) : null}
@@ -133,6 +133,7 @@ export function RouteScreen({ target: wanted, title, indoorHref, backHref }: Rou
             style={[styles.modeToggle, overlaySurface(theme)]}>
             {(['walking', 'biking'] as const).map((option) => (
               <Pressable
+                {...HOVER_FILL}
                 key={option}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: mode === option }}

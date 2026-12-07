@@ -7,6 +7,7 @@ import { SettingsMenuItem } from '@/components/settings/settings-menu-item';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { HOVER_TEXT } from '@/components/ui/ripple';
 
 const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
 
@@ -36,6 +37,7 @@ export default function AboutScreen() {
               contributors, made available under the Open Database License (ODbL).
             </ThemedText>
             <Pressable
+              {...HOVER_TEXT}
               accessibilityRole="link"
               accessibilityLabel="Open the OpenStreetMap copyright page"
               onPress={() => void WebBrowser.openBrowserAsync(OSM_COPYRIGHT_URL)}>

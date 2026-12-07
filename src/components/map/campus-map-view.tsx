@@ -1,15 +1,15 @@
 import { useIsFocused } from 'expo-router';
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated from 'react-native-reanimated';
+import Animated, { useAnimatedReaction } from 'react-native-reanimated';
 import Svg, { Circle, G, Rect, Text as SvgText } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { BuildingFootprint } from '@/components/map/building-footprint';
 import { overlaySurface } from '@/components/map/map-legend';
 import { OVERLAY_EDGE } from '@/components/map/map-overlays';
-import { labelHalo } from '@/components/map/label-halo';
+import { keepLabelSize, labelHalo } from '@/components/map/label-halo';
 import { placeLabels, wrapLabel, type LabelCandidate } from '@/components/map/label-placement';
 import { LOT_FONT_PX, LotFootprint } from '@/components/map/lot-footprint';
 import { containerPointToViewBox, getCoverSize } from '@/components/map/map-geometry';
@@ -241,9 +241,9 @@ export function CampusMapView({
       const point = containerPointToViewBox({
         x: event.x,
         y: event.y,
-        scale: scale.value,
-        translateX: translateX.value,
-        translateY: translateY.value,
+        scale: scale.get(),
+        translateX: translateX.get(),
+        translateY: translateY.get(),
         baseWidth,
         baseHeight,
         containerWidth,
@@ -291,6 +291,27 @@ export function CampusMapView({
     // applyTransform only writes shared values, so it is left out of the dependencies.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFocused, hasLayout, containerWidth, containerHeight]);
+
+  // Web: between redraws (zoomScale changes when a gesture ends), labels are scaled by
+  // --label-k = drawn zoom / current zoom every frame, so they keep one size on screen mid-pinch
+  // without redrawing the map (keepLabelSize). Which labels show still updates on release.
+  const drawnZoom = useRef(zoomScale);
+  const setLabelScale = (current: number) => {
+    const element = wheelRef.current as unknown as HTMLElement | null;
+    element?.style.setProperty('--label-k', String(drawnZoom.current / current));
+  };
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web') return;
+    drawnZoom.current = zoomScale;
+    setLabelScale(scale.get());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoomScale]);
+  useAnimatedReaction(
+    () => scale.get(),
+    (current, previous) => {
+      if (Platform.OS === 'web' && current !== previous) scheduleOnRN(setLabelScale, current);
+    }
+  );
 
   // Glide to a searched building. The destination is saved before the glide starts, so if the
   // view resizes on the way (iOS closing the keyboard) the effect above lands there too, and the
@@ -410,19 +431,20 @@ export function CampusMapView({
             )}
             {/* Above the shapes (a lot can cover its street), below everything that matters more. */}
             {STREET_LABELS.map((label) => (
-              <SvgText
-                key={label.key}
-                x={label.x}
-                y={label.y}
-                transform={`rotate(${label.angle} ${label.x} ${label.y})`}
-                fontSize={STREET_PX / unitPx}
-                fontWeight="500"
-                fill={theme.textSecondary}
-                textAnchor="middle"
-                alignmentBaseline="central"
-                {...labelHalo(theme.backgroundElement, 3 / unitPx)}>
-                {label.text}
-              </SvgText>
+              <G key={label.key} {...keepLabelSize(label.x, label.y)}>
+                <SvgText
+                  x={label.x}
+                  y={label.y}
+                  transform={`rotate(${label.angle} ${label.x} ${label.y})`}
+                  fontSize={STREET_PX / unitPx}
+                  fontWeight="500"
+                  fill={theme.textSecondary}
+                  textAnchor="middle"
+                  alignmentBaseline="central"
+                  {...labelHalo(theme.backgroundElement, 3 / unitPx)}>
+                  {label.text}
+                </SvgText>
+              </G>
             ))}
             {/* Above the shapes so the route is never hidden by a building, but below the
                 POI labels so the names stay readable. */}

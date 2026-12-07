@@ -3,6 +3,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { HOVER_FILL } from '@/components/ui/ripple';
 
 /**
  * A small outlined pill button, filled in the primary color when selected: days, report kinds, Avoid crowds, Go around/Keep,
@@ -24,6 +25,7 @@ export function Chip({
   const theme = useTheme();
   return (
     <Pressable
+      {...HOVER_FILL}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected, disabled }}

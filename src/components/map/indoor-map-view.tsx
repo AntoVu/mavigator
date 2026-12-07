@@ -99,7 +99,7 @@ export function IndoorMapView({
     onPressPoint?.(unprojectPoint({ x: box.x + (px * box.width) / width, y: box.y + (py * box.height) / height }));
   };
   const tapGesture = Gesture.Tap().onEnd((event, success) => {
-    if (success) scheduleOnRN(handleTap, event.x, event.y, scale.value, translateX.value, translateY.value);
+    if (success) scheduleOnRN(handleTap, event.x, event.y, scale.get(), translateX.get(), translateY.get());
   });
   const gesture = onPressPoint
     ? Gesture.Simultaneous(panGesture, pinchGesture, tapGesture)

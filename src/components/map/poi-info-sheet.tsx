@@ -27,7 +27,7 @@ import { showAlert } from '@/components/ui/alert';
 import { Chip } from '@/components/ui/chip';
 import { flickCloses, SNAP_BACK_SPRING, useDragVelocity } from '@/components/ui/drag-physics';
 import { Icon } from '@/components/ui/icon';
-import { RIPPLE } from '@/components/ui/ripple';
+import { HOVER_FILL, RIPPLE } from '@/components/ui/ripple';
 import { POI_CATEGORY_LABELS } from '@/constants/poi-categories';
 import { withOpacity } from '@/constants/schedule';
 import { Spacing } from '@/constants/theme';
@@ -249,6 +249,7 @@ function PoiInfo({
                     const on = (label === 'Inside') === inside;
                     return (
                       <Pressable
+                        {...HOVER_FILL}
                         key={label}
                         accessibilityRole="tab"
                         accessibilityState={{ selected: on }}
@@ -325,11 +326,9 @@ function PoiInfo({
               </ThemedText>
             </>
           ) : null}
-          {!report && inside ? (
+          {!report && inside && room ? (
             <ThemedText type="small" themeColor="textSecondary">
-              {room
-                ? `Room ${room} · ${floorLabel(floor)}${routable ? '' : ' · not routable yet'}`
-                : 'Tap a room to go there.'}
+              {`Room ${room} · ${floorLabel(floor)}${routable ? '' : ' · not routable yet'}`}
             </ThemedText>
           ) : null}
         </ScrollView>

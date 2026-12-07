@@ -14,6 +14,7 @@ import { recommendLots, type LotRecommendation } from '@/routing/parking-recomme
 import { useDistanceUnit } from '@/state/distance-unit';
 import { useSelectedParkingPermit } from '@/state/parking-permit';
 import { useParkingTarget } from '@/state/parking-target';
+import { HOVER_FILL } from '@/components/ui/ripple';
 
 // Where to park (US-01), shown in the Parking drawer: for a building picked on the map, else for the
 // next class. Ranks lots the permit allows on arrival by walking time plus expected time to find a
@@ -66,6 +67,7 @@ export function LotRow({
   const unit = useDistanceUnit();
   return (
     <Pressable
+      {...HOVER_FILL}
       accessibilityRole="button"
       accessibilityLabel={`Park in ${recommendation.lot.label}, ${formatDuration(
         recommendation.walkMinutes

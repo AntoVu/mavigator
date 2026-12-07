@@ -1,21 +1,18 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { FadeIn, LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { MAP_OVERLAY_BOTTOM, overlaySurface } from '@/components/map/map-legend';
-import { now, projectedDistance, rubberband, SNAP_BACK_SPRING, useDragVelocity } from '@/components/ui/drag-physics';
+import { now, PANEL_SPRING, projectedDistance, rubberband, SNAP_BACK_SPRING, useDragVelocity } from '@/components/ui/drag-physics';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { PANEL_WIDTH, useWideLayout } from '@/hooks/use-wide-layout';
+import { GRAB_HANDLE, HOVER_FILL, HOVER_GRAB } from '@/components/ui/ripple';
 
 /** How far floating controls sit from the screen's edges (and below the status bar). */
 export const OVERLAY_EDGE = 12;
-
-const DRAWER_SPRING = LinearTransition.springify().damping(22).stiffness(200);
-
-
 
 /** A pill that floats over a full-screen map (the Parking pass chip, a route screen's back button). */
 export function OverlayChip({
@@ -32,6 +29,7 @@ export function OverlayChip({
   const theme = useTheme();
   return (
     <Pressable
+      {...HOVER_FILL}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={accessibilityLabel}
       disabled={!onPress}
@@ -73,9 +71,15 @@ export function MapDrawer({
   // The drag follows the finger down while open and resists anywhere it can't go; on release, where
   // the flick would land decides, and the height spring takes over from there.
   const dragY = useSharedValue(0);
-  const height = useSharedValue(300);
+  // The content's measured height; the drawer springs its own height to it (-1 until measured).
+  const height = useSharedValue(-1);
   const speed = useDragVelocity();
   const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dragY.get() }] }));
+  const sized = useSharedValue(false);
+  const heightStyle = useAnimatedStyle(() => {
+    if (height.get() < 0) return {};
+    return { height: sized.get() ? withSpring(height.get(), PANEL_SPRING) : height.get() };
+  });
   // The press that ends a drag isn't also a tap: taps are ignored until just after a drag ends.
   const tapsAfter = useSharedValue(0);
   const drag = Gesture.Pan()
@@ -102,35 +106,44 @@ export function MapDrawer({
     });
 
   return (
-    // Opening and closing spring the height; the body fades in. Skipped under reduced motion.
-    <Animated.View
-      layout={DRAWER_SPRING}
-      onLayout={(e) => height.set(e.nativeEvent.layout.height)}
-      style={[styles.drawer, wide && styles.drawerWide, overlaySurface(theme), dragStyle]}>
+    // Opening and closing spring the height (not a layout transition: on web those animate with
+    // transform: scale, which stretched the text on close); the body fades in. Skipped under reduced motion.
+    <Animated.View style={[styles.drawer, wide && styles.drawerWide, overlaySurface(theme), dragStyle, heightStyle]}>
       {above ? (
         <View pointerEvents="box-none" style={styles.above}>
           {above}
         </View>
       ) : null}
-      <GestureDetector gesture={drag}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-          accessibilityLabel={open ? `Close ${label}` : `Open ${label}`}
-          onPress={() => {
-            if (Date.now() >= tapsAfter.get()) onToggle();
+      <View style={styles.clip}>
+        <View
+          onLayout={(e) => {
+            // The first size applies at once; later ones spring.
+            if (height.get() >= 0) sized.set(true);
+            height.set(e.nativeEvent.layout.height);
           }}
-          style={styles.header}>
-          <View style={[styles.handle, { backgroundColor: theme.textSecondary }]} />
-          {header}
-        </Pressable>
-      </GestureDetector>
-      {footer}
-      {open && children ? (
-        <Animated.View entering={FadeIn.duration(200).delay(60)} style={styles.body}>
-          {children}
-        </Animated.View>
-      ) : null}
+          style={styles.content}>
+          <GestureDetector gesture={drag}>
+            <Pressable
+              {...HOVER_GRAB}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open }}
+              accessibilityLabel={open ? `Close ${label}` : `Open ${label}`}
+              onPress={() => {
+                if (Date.now() >= tapsAfter.get()) onToggle();
+              }}
+              style={styles.header}>
+              <View {...GRAB_HANDLE} style={[styles.handle, { backgroundColor: theme.textSecondary }]} />
+              {header}
+            </Pressable>
+          </GestureDetector>
+          {footer}
+          {open && children ? (
+            <Animated.View entering={FadeIn.duration(200).delay(60)} style={styles.body}>
+              {children}
+            </Animated.View>
+          ) : null}
+        </View>
+      </View>
     </Animated.View>
   );
 }
@@ -149,6 +162,15 @@ const styles = StyleSheet.create({
     bottom: MAP_OVERLAY_BOTTOM,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
+  },
+  // Clips the content while the height springs; the measured content sets where it springs to.
+  clip: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minHeight: 0,
+    overflow: 'hidden',
+  },
+  content: {
     paddingHorizontal: Spacing.three,
     paddingBottom: OVERLAY_EDGE,
   },

@@ -7,7 +7,7 @@ import { withOpacity } from '@/constants/schedule';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { finishWelcome, useShowWelcome } from '@/state/onboarding';
-import { RIPPLE } from '@/components/ui/ripple';
+import { HOVER_TEXT, RIPPLE } from '@/components/ui/ripple';
 
 const PAGES = [
   {
@@ -62,7 +62,7 @@ export function Welcome() {
 
           <View style={styles.buttons}>
             {last ? <View /> : (
-              <Pressable accessibilityRole="button" onPress={close} hitSlop={8}>
+              <Pressable {...HOVER_TEXT} accessibilityRole="button" onPress={close} hitSlop={8}>
                 <ThemedText themeColor="textSecondary">Skip</ThemedText>
               </Pressable>
             )}

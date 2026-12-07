@@ -5,11 +5,13 @@ import { overlaySurface } from '@/components/map/map-legend';
 import { OverlayChip } from '@/components/map/map-overlays';
 import { useCategoryColors } from '@/components/map/poi-marker';
 import { Icon, type IconName } from '@/components/ui/icon';
+import { PopIn } from '@/components/ui/pop-in';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { parseRoomQuery, searchBuildings } from '@/data/buildings';
 import { useTheme } from '@/hooks/use-theme';
 import { AMENITY_BADGE_COLOR, AMENITY_BADGE_TEXT, availableAmenities, matchAmenities, type AmenityId } from '@/routing/amenities';
+import { HOVER_FILL } from '@/components/ui/ripple';
 
 type MapSearchProps = {
   /** A building was picked: open its card. */
@@ -88,36 +90,40 @@ export function MapSearch({ onPickBuilding, onPickRoom, onPickAmenity, onShowAme
       </View>
 
       {infoOpen && !query ? (
-        <View style={[styles.results, overlaySurface(theme)]}>
-          <View style={styles.row}>
-            <ThemedText type="smallBold">Search for</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              A building by name, code or nickname (Nedderman Hall, NH, Planetarium)
+        // Grows out of the ⓘ button (top right).
+        <PopIn origin="right top">
+          <View style={[styles.results, overlaySurface(theme)]}>
+            <View style={styles.row}>
+              <ThemedText type="smallBold">Search for</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                A building by name, code or nickname (Nedderman Hall, NH, Planetarium)
+              </ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                A room by building code and number (NH 340)
+              </ThemedText>
+            </View>
+            <ThemedText type="smallBold" style={styles.row}>
+              Find the nearest
             </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              A room by building code and number (NH 340)
-            </ThemedText>
+            {AVAILABLE_LIST.map((amenity) => (
+              <Pressable
+                {...HOVER_FILL}
+                key={amenity.id}
+                accessibilityRole="button"
+                accessibilityLabel={`Nearest ${amenity.label.toLowerCase()}`}
+                onPress={() => {
+                  setInfoOpen(false);
+                  onPickAmenity(amenity.id);
+                }}
+                style={styles.itemRow}>
+                <View style={styles.badge}>
+                  <ThemedText style={styles.badgeText}>{amenity.glyph}</ThemedText>
+                </View>
+                <ThemedText type="small">{amenity.label}</ThemedText>
+              </Pressable>
+            ))}
           </View>
-          <ThemedText type="smallBold" style={styles.row}>
-            Find the nearest
-          </ThemedText>
-          {AVAILABLE_LIST.map((amenity) => (
-            <Pressable
-              key={amenity.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Nearest ${amenity.label.toLowerCase()}`}
-              onPress={() => {
-                setInfoOpen(false);
-                onPickAmenity(amenity.id);
-              }}
-              style={styles.itemRow}>
-              <View style={styles.badge}>
-                <ThemedText style={styles.badgeText}>{amenity.glyph}</ThemedText>
-              </View>
-              <ThemedText type="small">{amenity.label}</ThemedText>
-            </Pressable>
-          ))}
-        </View>
+        </PopIn>
       ) : null}
 
       {query.trim() ? (
@@ -179,7 +185,7 @@ function Result({ title, detail, icon, onPress }: { title: string; detail?: stri
   const categoryColors = useCategoryColors();
   const color = icon in categoryColors && icon !== 'misc' ? categoryColors[icon as keyof typeof categoryColors] : theme.textSecondary;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={[styles.row, styles.resultRow]}>
+    <Pressable {...HOVER_FILL} accessibilityRole="button" onPress={onPress} style={[styles.row, styles.resultRow]}>
       <Icon name={icon} color={color} size={20} />
       <View style={styles.resultText}>
         <ThemedText type="smallBold" numberOfLines={1}>

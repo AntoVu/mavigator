@@ -20,6 +20,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
+import { HOVER_FILL } from '@/components/ui/ripple';
 
 const AnimatedSafeArea = Animated.createAnimatedComponent(SafeAreaView);
 
@@ -112,6 +113,7 @@ function OpenSheet({ title, onClose, children }: BottomSheetProps) {
                 <View style={styles.header}>
                   <ThemedText type="subtitle">{title}</ThemedText>
                   <Pressable
+                    {...HOVER_FILL}
                     accessibilityRole="button"
                     accessibilityLabel="Close"
                     hitSlop={12}

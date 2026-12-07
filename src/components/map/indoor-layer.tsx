@@ -17,14 +17,14 @@ const OBJECT_RADIUS = 0.45;
 const GATE_WIDTH = 0.3;
 
 /**
- * Room colors by type. Ordinary rooms are a muted sand, calm but not gray, and a hue none of the
+ * Room colors by type. Ordinary rooms are a soft sage green (the old lime, toned down), and a hue none of the
  * others use: restrooms (men blue, women pink, all-gender teal), stairs violet, elevators orange,
  * and pillars or filled-in walls in a warm stone.
  */
 const ROOM_COLORS = {
   light: {
-    room: '#A8824A',
-    label: '#5A4420',
+    room: '#5E8A52',
+    label: '#33502B',
     'restroom-men': '#2563EB',
     'restroom-women': '#DB2777',
     'restroom-all': '#0D9488',
@@ -33,8 +33,8 @@ const ROOM_COLORS = {
     solid: '#78716C',
   },
   dark: {
-    room: '#D2B07A',
-    label: '#EAD8B8',
+    room: '#9CC48C',
+    label: '#D6EBCB',
     'restroom-men': '#60A5FA',
     'restroom-women': '#F472B6',
     'restroom-all': '#2DD4BF',

@@ -3,9 +3,11 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useCategoryColors } from '@/components/map/poi-marker';
 import { Icon, type IconName } from '@/components/ui/icon';
+import { PopIn } from '@/components/ui/pop-in';
 import { POI_CATEGORY_LABELS, POI_CATEGORY_ORDER } from '@/constants/poi-categories';
 import { CAMPUS_POIS } from '@/data/campus-pois';
 import { useTheme } from '@/hooks/use-theme';
+import { HOVER_FILL } from '@/components/ui/ripple';
 
 // Only the categories the map actually draws: a swatch for a kind of building nobody has
 // labeled yet would explain nothing.
@@ -35,35 +37,45 @@ export function LegendBox({ children }: { children: ReactNode }) {
   const colors = Children.toArray(children).flatMap((child) =>
     isValidElement<{ color?: string }>(child) && child.props.color ? [child.props.color] : []
   );
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ expanded: open }}
-      accessibilityLabel={open ? 'Hide legend' : 'Show legend'}
-      onPress={() => setOpen((current) => !current)}
-      style={[open ? styles.panel : styles.chip, overlaySurface(theme)]}>
-      {open ? (
-        <>
+  const toggle = () => setOpen((current) => !current);
+  if (open) {
+    // Grows out of the chip's corner (bottom left).
+    return (
+      <PopIn origin="left bottom">
+        <Pressable
+          {...HOVER_FILL}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: true }}
+          accessibilityLabel="Hide legend"
+          onPress={toggle}
+          style={[styles.panel, overlaySurface(theme)]}>
           <Text style={[styles.panelTitle, { color: theme.textSecondary }]}>Legend</Text>
           <View style={styles.list}>{children}</View>
-        </>
-      ) : (
-        <>
-          <View style={styles.dots}>
-            {[...new Set(colors)].map((color, index) => (
-              <View
-                key={color}
-                style={[
-                  styles.dot,
-                  { backgroundColor: color, borderColor: theme.backgroundElement },
-                  index > 0 && styles.dotOverlap,
-                ]}
-              />
-            ))}
-          </View>
-          <Text style={[styles.chipLabel, { color: theme.text }]}>Legend</Text>
-        </>
-      )}
+        </Pressable>
+      </PopIn>
+    );
+  }
+  return (
+    <Pressable
+      {...HOVER_FILL}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: false }}
+      accessibilityLabel="Show legend"
+      onPress={toggle}
+      style={[styles.chip, overlaySurface(theme)]}>
+      <View style={styles.dots}>
+        {[...new Set(colors)].map((color, index) => (
+          <View
+            key={color}
+            style={[
+              styles.dot,
+              { backgroundColor: color, borderColor: theme.backgroundElement },
+              index > 0 && styles.dotOverlap,
+            ]}
+          />
+        ))}
+      </View>
+      <Text style={[styles.chipLabel, { color: theme.text }]}>Legend</Text>
     </Pressable>
   );
 }

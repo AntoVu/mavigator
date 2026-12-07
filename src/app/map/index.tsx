@@ -19,6 +19,7 @@ import { amenityById, buildingsWith, type AmenityId } from '@/routing/amenities'
 import { dropPin } from '@/state/start-point';
 import { clearPinnedLocation, useUserLocation } from '@/state/user-location';
 import type { PointOfInterest } from '@/types/map';
+import { HOVER_FILL } from '@/components/ui/ripple';
 
 /** How long the map rests on a searched building before its card opens. */
 const CARD_DELAY_MS = 500;
@@ -62,6 +63,7 @@ export default function MapScreen() {
                 Using a dropped pin as your location
               </ThemedText>
               <Pressable
+                {...HOVER_FILL}
                 accessibilityRole="button"
                 accessibilityLabel="Clear dropped pin"
                 onPress={clearPinnedLocation}

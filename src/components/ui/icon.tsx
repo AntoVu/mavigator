@@ -10,6 +10,8 @@ const PATHS = {
   back: 'M15 5l-7 7 7 7',
   chevronDown: 'M6 9l6 6 6-6',
   chevronRight: 'M9 6l6 6-6 6',
+  // Pick one from a list that opens as a sheet, not a dropdown (iOS's selector chevrons).
+  chevronUpDown: 'M8 9l4-4 4 4 M8 15l4 4 4-4',
   // Building categories: one picture per meaning, also on the legend and the building card.
   academic: 'M2 9l10-5 10 5-10 5z M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5 M22 9v6',
   student: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M2 21v-1a6 6 0 0 1 12 0v1 M16 3.5a4 4 0 0 1 0 7.5 M22 21v-1a6 6 0 0 0-4-5.6',
