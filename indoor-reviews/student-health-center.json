@@ -1,7 +1,7 @@
 {
  "version": 1,
  "buildings": {
-  "academic-health-center": {
+  "student-health-center": {
    "floors": ["B","1"],
    "hallways": [
     {

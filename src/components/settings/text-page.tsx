@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { HOVER_TEXT } from '@/components/ui/ripple';
 
 /** Where privacy questions and report-removal requests go (Anthony's project email). */
 export const CONTACT_EMAIL = 'anthonyvu.attv@gmail.com';
@@ -36,6 +37,7 @@ export function TextPage({ title, intro, sections }: { title: string; intro: str
           <View style={styles.section}>
             <ThemedText type="smallBold">Contact</ThemedText>
             <Pressable
+              {...HOVER_TEXT}
               accessibilityRole="link"
               accessibilityLabel={`Email ${CONTACT_EMAIL}`}
               onPress={() => void Linking.openURL(`mailto:${CONTACT_EMAIL}`)}>

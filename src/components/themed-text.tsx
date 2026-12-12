@@ -14,7 +14,7 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
   return (
     <Text
       style={[
-        { color: theme[themeColor ?? (type === 'linkPrimary' ? 'primary' : 'text')] },
+        { color: theme[themeColor ?? (type === 'linkPrimary' ? 'primary' : 'text')], fontFamily: Fonts.sans },
         type === 'default' && styles.default,
         type === 'title' && styles.title,
         type === 'small' && styles.small,
@@ -30,31 +30,35 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
   );
 }
 
+// One type scale for the app: 12 / 14 / 16 / 28 (title 40). Body text is regular weight; weight
+// marks hierarchy (600 labels, 700 headings), and big headings are tracked in slightly.
 const styles = StyleSheet.create({
   small: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: 500,
+    fontWeight: 400,
   },
   smallBold: {
     fontSize: 14,
     lineHeight: 20,
-    fontWeight: 700,
+    fontWeight: 600,
   },
   default: {
     fontSize: 16,
     lineHeight: 24,
-    fontWeight: 500,
+    fontWeight: 400,
   },
   title: {
-    fontSize: 48,
-    fontWeight: 600,
-    lineHeight: 52,
+    fontSize: 40,
+    fontWeight: 700,
+    lineHeight: 46,
+    letterSpacing: -0.8,
   },
   subtitle: {
-    fontSize: 32,
-    lineHeight: 44,
-    fontWeight: 600,
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: 700,
+    letterSpacing: -0.5,
   },
   link: {
     lineHeight: 30,
@@ -63,6 +67,7 @@ const styles = StyleSheet.create({
   linkPrimary: {
     lineHeight: 30,
     fontSize: 14,
+    fontWeight: 600,
   },
   code: {
     fontFamily: Fonts.mono,

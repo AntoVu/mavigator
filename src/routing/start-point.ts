@@ -143,9 +143,10 @@ export function startPointOptions(
     ...buildings('apartment', 'Apartments'),
     ...parking,
     ...buildings('academic', 'Academic Buildings'),
-    ...buildings('administration', 'Administration'),
+    ...buildings('student', 'Student Life'),
+    ...buildings('administration', 'Offices & Services'),
+    ...buildings('outdoor', 'Athletics & Recreation'),
     ...buildings('misc', 'Other Buildings'),
-    ...buildings('outdoor', 'Athletics & Outdoor'),
     ...buildings('greek', 'Fraternities and Sororities'),
   ];
 }

@@ -38,6 +38,13 @@ export type BuildingLabel = {
  */
 export const BUILDING_LABELS: Record<string, BuildingLabel> = {
   'nedderman hall': { abbreviation: 'NH', buildingCode: '677' },
+  // Greek houses show their letters on the map; the full names stay searchable.
+  'alpha chi omega': { abbreviation: 'ΑΧΩ' },
+  'delta delta delta': { abbreviation: 'ΔΔΔ' },
+  'eta kappa phi': { abbreviation: 'ΗΚΦ' },
+  'sigma chi': { abbreviation: 'ΣΧ' },
+  'zeta tau alpha': { abbreviation: 'ΖΤΑ' },
+  'delta zeta': { abbreviation: 'ΔΖ' },
   'engineering research building': { abbreviation: 'ERB', buildingCode: '510' },
   'engineering lab building': { abbreviation: 'ELAB', buildingCode: '648' },
   'earth & environmental sciences building': {
@@ -49,13 +56,14 @@ export const BUILDING_LABELS: Record<string, BuildingLabel> = {
   'general academic classroom building': { abbreviation: 'GACB', buildingCode: '625' },
   'eh hereford university center': {
     name: 'University Center',
+    category: 'student',
     abbreviation: 'UC',
     buildingCode: 'UC',
   },
   'science hall': { abbreviation: 'SH', buildingCode: '518' },
   'preston hall': { abbreviation: 'PH', buildingCode: '502' },
   'ransom hall': { abbreviation: 'RH', buildingCode: '501' },
-  'carlisle hall': { abbreviation: 'CAH', buildingCode: '626' },
+  'carlisle hall': { abbreviation: 'CARH', buildingCode: '626' },
   'college hall': { abbreviation: 'CH', buildingCode: '505' },
   'chemistry research building': { abbreviation: 'CRB', buildingCode: '519' },
   'chemistry & physics building': { abbreviation: 'CPB', buildingCode: '520' },
@@ -71,14 +79,14 @@ export const BUILDING_LABELS: Record<string, BuildingLabel> = {
   'life science building': { abbreviation: 'LS', buildingCode: '627' },
   'seir building': { abbreviation: 'SEIR' },
   'swsh - uta school of social work & conhi smart hospital': { abbreviation: 'SWSH' },
-  'health center': { buildingCode: '609' },
-  'thermal energy plant': { buildingCode: '665' },
+  'health center': { category: 'student', buildingCode: '609' },
+  'thermal energy plant': { category: 'administration', buildingCode: '665' },
   'business building': { abbreviation: 'COBA', buildingCode: '649' },
-  'uta bookstore': { buildingCode: 'BS' },
+  'uta bookstore': { category: 'student', buildingCode: 'BS' },
   'fine arts building': { abbreviation: 'FA', buildingCode: '501' },
   'texas hall': { abbreviation: 'TEX' },
   'university administration building': { abbreviation: 'UAB' },
-  'maverick activities center': { abbreviation: 'MAC' },
+  'maverick activities center': { category: 'outdoor', abbreviation: 'MAC' },
   'cappa building': { abbreviation: 'ARCH' },
   'nanotech building': { abbreviation: 'NANO' },
   'physical education': { name: 'Physical Education Building', abbreviation: 'PE' },
@@ -93,6 +101,16 @@ export const BUILDING_LABELS: Record<string, BuildingLabel> = {
   'university village': { category: 'apartment' },
   'timber brook': { category: 'apartment' },
   'richlyn apartments': { category: 'apartment' },
+
+  // Student life, offices and services (2026-11-25); anything unlisted defaults to academic.
+  starbucks: { category: 'student' },
+  'wetsel building': { category: 'administration' },
+  'swift center': { category: 'administration' },
+  'parking and transportation services': { category: 'administration' },
+  'uta information': { category: 'administration' },
+  'military and veteran services': { category: 'administration' },
+  'transforming lives child development center': { category: 'administration' },
+  'uta bike barn': { category: 'administration' },
 };
 
 /**
@@ -105,6 +123,7 @@ export const EXCLUDED_BUILDING_NAMES: readonly string[] = [
   'baptist student ministry',
   'christian campus center',
   'the wesley foundation',
+  'fbca student center',
 ];
 
 /** OSM parking areas it does name, mapped onto the lot ids the permit rules already use. */

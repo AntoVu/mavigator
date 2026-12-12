@@ -18,7 +18,7 @@
     "name": "Kalpana Chawla Hall"
    },
    "286854828": {
-    "category": "misc",
+    "category": "outdoor",
     "name": "College Park Center"
    },
    "286854956": {
@@ -53,7 +53,7 @@
     "name": "Meadow Run"
    },
    "301616288": {
-    "category": "misc",
+    "category": "outdoor",
     "name": "Tennis Center",
     "shape": [
      {
@@ -200,7 +200,7 @@
    },
    "641375054": {
     "abbreviation": "EHS",
-    "category": "academic",
+    "category": "administration",
     "name": "Environmental Health and Safety"
    },
    "641375055": {
@@ -208,7 +208,7 @@
     "name": "DELTA DELTA DELTA"
    },
    "641382944": {
-    "category": "misc",
+    "category": "apartment",
     "name": "Maverick Place",
     "shape": [
      {
@@ -252,36 +252,36 @@
     "name": "West Mitchell Center"
    },
    "641383013": {
-    "category": "outdoor",
+    "category": "administration",
     "name": "Facilities Management Complex"
    },
    "641383015": {
-    "category": "outdoor",
+    "category": "administration",
     "name": "Facilities Management Complex"
    },
    "641383016": {
-    "category": "outdoor",
+    "category": "administration",
     "name": "Facilities Management Complex"
    },
    "641383017": {
-    "category": "outdoor",
+    "category": "administration",
     "name": "Facilities Management Complex"
    },
    "641383019": {
-    "category": "outdoor",
+    "category": "administration",
     "name": "Facilities Management Complex"
    },
    "641383020": {
     "abbreviation": "LCD",
-    "category": "academic",
+    "category": "administration",
     "name": "Library Collections Depository"
    },
    "641383021": {
-    "category": "outdoor",
+    "category": "administration",
     "name": "Facilities Management Complex"
    },
    "641383022": {
-    "category": "outdoor",
+    "category": "administration",
     "name": "Facilities Management Complex"
    },
    "641383023": {
@@ -290,7 +290,7 @@
     "name": "Civil Engineering Laboratory Building"
    },
    "641383024": {
-    "category": "outdoor",
+    "category": "administration",
     "name": "Facilities Management Complex"
    },
    "641383025": {
@@ -299,11 +299,11 @@
     "name": "Amphibian and Reptile Diversity Research Center"
    },
    "641383579": {
-    "category": "academic",
+    "category": "administration",
     "name": "Tri Pre College Programs"
    },
    "641383583": {
-    "category": "academic",
+    "category": "administration",
     "name": "Tri Pre College Programs"
    },
    "641383588": {
@@ -323,7 +323,7 @@
     "name": "DELTA ZETA"
    },
    "739660456": {
-    "category": "misc",
+    "category": "student",
     "name": "The Commons"
    },
    "1034048370": {
@@ -375,7 +375,7 @@
    "1537195904": {
     "abbreviation": "UC",
     "buildingCode": "UC",
-    "category": "academic",
+    "category": "student",
     "name": "University Center"
    }
   },
@@ -1732,7 +1732,7 @@
   },
   {
    "key": "tmuqgnzj6301zq",
-   "kind": "misc",
+   "kind": "academic",
    "name": "Engineering Research South C",
    "points": [
     {
@@ -1773,7 +1773,7 @@
   },
   {
    "key": "tmuqgp5mndkirs",
-   "kind": "misc",
+   "kind": "academic",
    "name": "Engineering Research South B",
    "points": [
     {
@@ -1814,7 +1814,7 @@
   },
   {
    "key": "tmuqgpw5s63ugo",
-   "kind": "misc",
+   "kind": "academic",
    "name": "Engineering Research South A",
    "points": [
     {
@@ -3201,7 +3201,7 @@
   },
   {
    "key": "tmuqiarhw1bznq",
-   "kind": "misc",
+   "kind": "apartment",
    "name": "The Arlie",
    "points": [
     {

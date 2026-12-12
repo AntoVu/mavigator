@@ -90,6 +90,12 @@ const NEARBY_APARTMENT_METERS = 150;
 /** Everything drawn gets thinned to this tolerance; about a pace. */
 const SIMPLIFY_METERS = 1.2;
 /**
+ * Outlines traced by hand (both digitizers) are drawn on purpose, corner by corner: thinning them
+ * at SIMPLIFY_METERS cut small jogs and slanted square corners (NH's south-east wing). This only
+ * drops points that are on a straight line.
+ */
+const TRACED_SIMPLIFY_METERS = 0.15;
+/**
  * Walkway edge shapes are only ever drawn, never measured against -- edge length is summed
  * before thinning -- so they tolerate a coarser pass. At campus zoom this is well under a
  * pixel, and it is what keeps the generated graph a sane size for Metro to parse.
@@ -399,7 +405,7 @@ async function main() {
     const label = resolution.label;
     if (BUILDING_LABELS[key]) matchedLabelKeys.add(key);
     // A reshaped outline from the digitizer replaces OSM's; the labels stay.
-    const footprint = resolution.shape ? simplifyPath(resolution.shape, SIMPLIFY_METERS) : osmFootprint;
+    const footprint = resolution.shape ? simplifyPath(resolution.shape, TRACED_SIMPLIFY_METERS) : osmFootprint;
     // Nearby apartments are already inside the walkway buffer (it follows
     // NEARBY_APARTMENT_METERS); only a building named by hand can sit further out.
     if (!onCampus && !nearCampus) offCampusAnchors.push(polygonCenter(footprint));
@@ -425,7 +431,7 @@ async function main() {
         category: poi.category,
         abbreviation: poi.abbreviation,
         buildingCode: poi.buildingCode,
-        footprint: simplifyPath(poi.footprint, SIMPLIFY_METERS),
+        footprint: simplifyPath(poi.footprint, TRACED_SIMPLIFY_METERS),
         source: `traced "${poi.name}"`,
       })
     );
@@ -445,7 +451,7 @@ async function main() {
     // The building outline traced in the Indoor Digitizer replaces the building's shape.
     // Every piece of it, when that floor's wings don't connect.
     const mapRings = mapOutlineFor(indoorEdits, [group.abbreviation, id]);
-    const footprints = mapRings ? mapRings.map((ring) => simplifyPath(ring, SIMPLIFY_METERS)) : group.footprints;
+    const footprints = mapRings ? mapRings.map((ring) => simplifyPath(ring, TRACED_SIMPLIFY_METERS)) : group.footprints;
     const coordinate = mapRings ? groupCenter(footprints) : group.coordinate;
     if (mapRings) {
       mapOutlines.push(`${group.name} (${id}): ${group.footprints.length} outline(s) replaced by ${mapRings.length} piece(s)`);
@@ -510,7 +516,7 @@ async function main() {
 
     if (resolution.status !== 'included') continue;
     if (!resolution.id) unnamedLots.push({ id: way.id, center });
-    const footprint = resolution.shape ? simplifyPath(resolution.shape, SIMPLIFY_METERS) : osmFootprint;
+    const footprint = resolution.shape ? simplifyPath(resolution.shape, TRACED_SIMPLIFY_METERS) : osmFootprint;
     if (!onCampus) offCampusAnchors.push(polygonCenter(footprint));
 
     lotParts.push({
@@ -529,7 +535,7 @@ async function main() {
     lotParts.push({
       id: identified,
       label: lot.label,
-      footprint: simplifyPath(lot.footprint, SIMPLIFY_METERS),
+      footprint: simplifyPath(lot.footprint, TRACED_SIMPLIFY_METERS),
       fallbackId: lot.idBase,
       source: `traced "${lot.label}"`,
     });

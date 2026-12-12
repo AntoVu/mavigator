@@ -226,7 +226,7 @@ export function ManualAddClassForm({
         accessibilityLabel={submitLabel}
         style={[styles.addButton, { backgroundColor: theme.primary }]}
         onPress={() => void handleSubmit()}>
-        <ThemedText style={styles.addButtonText}>{submitLabel}</ThemedText>
+        <ThemedText style={[styles.addButtonText, { color: theme.onPrimary }]}>{submitLabel}</ThemedText>
       </Pressable>
 
       {showCancelButton && onCancel && (
@@ -267,7 +267,6 @@ const styles = StyleSheet.create({
     marginTop: Spacing.two,
   },
   addButtonText: {
-    color: '#ffffff',
     fontWeight: '700',
     fontSize: 16,
   },

@@ -9,6 +9,7 @@ import { ThemedView } from '@/components/themed-view';
 import { useSchedule } from '@/context/schedule-context';
 import {
   formatHour,
+  getParkingPermission,
   lotsOpeningAt,
   lotStatus,
   permitFromChoice,
@@ -78,12 +79,13 @@ export default function ParkingScreen() {
         onSelectLot={toggleLot}
         onSelectPoi={setTappedPoi}
         getLotColor={(lot) => parkingLotColor(permit, lot.id, currentTime)}
+        isLotRestricted={(lot) => getParkingPermission(permit, lot.id, currentTime) !== 'allowed'}
       />
       <ParkingDrawer
         permitLabel={selectedPermit}
         selectedLotId={previewLot?.id}
         lotCard={lotCard}
-        notice={openingHour === null ? undefined : `Some red lots open to your pass at ${formatHour(openingHour)}`}
+        notice={openingHour === null ? undefined : `Some dashed lots open to your pass at ${formatHour(openingHour)}`}
         onClearLot={() => setPreviewLot(null)}
         onSelectLot={toggleLot}
         onOpenPermit={() => setIsPermitSheetVisible(true)}

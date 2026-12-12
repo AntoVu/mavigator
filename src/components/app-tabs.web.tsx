@@ -64,9 +64,12 @@ function TabButton({
         wide && (isFocused || hovered) && { backgroundColor: theme.backgroundSelected },
       ]}>
       <View style={styles.tabIcon}>
-        <TabIcon name={icon} color={isFocused ? theme.text : theme.textSecondary} />
+        <TabIcon name={icon} color={isFocused ? theme.primary : theme.textSecondary} />
       </View>
-      <ThemedText type="small" themeColor={isFocused ? 'text' : 'textSecondary'}>
+      <ThemedText
+        type="small"
+        themeColor={isFocused ? 'primary' : 'textSecondary'}
+        style={[styles.tabLabel, isFocused && styles.tabLabelFocused]}>
         {children}
       </ThemedText>
     </Pressable>
@@ -84,7 +87,7 @@ function CustomTabList({ children, ...props }: TabListProps) {
       <ThemedView
         {...props}
         type="background"
-        style={[styles.rail, { borderRightColor: theme.backgroundSelected }]}>
+        style={[styles.rail, { borderRightColor: theme.border }]}>
         <View style={styles.logo} accessibilityLabel="Mavigator">
           <MavigatorPin />
         </View>
@@ -96,7 +99,7 @@ function CustomTabList({ children, ...props }: TabListProps) {
     <ThemedView
       {...props}
       type="backgroundElement"
-      style={[styles.tabList, { paddingBottom: Spacing.one + bottom }]}>
+      style={[styles.tabList, { paddingBottom: Spacing.one + bottom, borderTopColor: theme.border }]}>
       {children}
     </ThemedView>
   );
@@ -131,7 +134,8 @@ const styles = StyleSheet.create({
   },
   tabList: {
     flexDirection: 'row',
-    paddingTop: Spacing.one,
+    paddingTop: Spacing.one + 2,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   rail: {
     width: 88,
@@ -159,4 +163,6 @@ const styles = StyleSheet.create({
   tabIcon: {
     marginBottom: Spacing.half,
   },
+  tabLabel: { fontSize: 12, lineHeight: 16, fontWeight: 500 },
+  tabLabelFocused: { fontWeight: 600 },
 });

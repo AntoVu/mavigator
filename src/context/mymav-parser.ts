@@ -67,7 +67,7 @@ function placeRoom(
   const found =
     buildings.find((b) => b.abbreviation && normalize(b.abbreviation) === wanted) ??
     buildings.find((b) => normalize(b.name) === wanted) ??
-    // Another code for it (UTA Facilities' "CARH" for our "CAH") or a name people use.
+    // Another code for it (EHS's old "CAH" for our "CARH") or a name people use.
     buildings.find((b) => buildingMatch(b, match[1]) === 3) ??
     (prefixed.length === 1 ? prefixed[0] : undefined);
   if (!found) return { unknown: match[1].trim() };

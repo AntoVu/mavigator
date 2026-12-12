@@ -77,7 +77,7 @@ export default function HelpScreen() {
               router.navigate('/map');
             }}
             style={[styles.replay, { backgroundColor: theme.primary }]}>
-            <ThemedText type="smallBold" style={styles.replayText}>
+            <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
               Show the welcome and tips again
             </ThemedText>
           </Pressable>
@@ -92,5 +92,4 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: Spacing.four, paddingTop: Spacing.three, paddingBottom: Spacing.five, gap: Spacing.four },
   section: { gap: Spacing.one },
   replay: { alignSelf: 'center', paddingHorizontal: Spacing.four, paddingVertical: Spacing.three, borderRadius: 999 },
-  replayText: { color: '#ffffff' },
 });

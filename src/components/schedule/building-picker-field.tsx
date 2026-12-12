@@ -6,6 +6,7 @@ import { OptionRow } from '@/components/ui/option-row';
 import { Spacing } from '@/constants/theme';
 import { classBuildingOptions, searchBuildings } from '@/data/buildings';
 import { useTheme } from '@/hooks/use-theme';
+import { HOVER_FILL } from '@/components/ui/ripple';
 
 type BuildingPickerFieldProps = {
   /** The chosen building's POI id, or '' for none yet. */
@@ -40,6 +41,7 @@ export function BuildingPickerField({ value, onChange }: BuildingPickerFieldProp
   return (
     <View>
       <Pressable
+        {...HOVER_FILL}
         accessibilityRole="button"
         accessibilityLabel="Building"
         accessibilityState={{ expanded: open }}

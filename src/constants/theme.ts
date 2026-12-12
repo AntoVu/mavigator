@@ -7,22 +7,36 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    // Near-black rather than pure black: softer on white, still 18:1.
+    text: '#0F1419',
+    // Off-white pages and a light-gray map, like Google and Apple Maps: pure white was glaring.
+    background: '#F7F8FA',
+    backgroundElement: '#EDEFF2',
+    backgroundSelected: '#E1E4E8',
+    // Anything floating over the map: search, chips, drawers, the legend.
+    surface: '#ffffff',
+    // 5.4:1 on backgroundElement, so secondary text passes WCAG AA on cards too.
+    textSecondary: '#5A616B',
+    // Hairlines: card edges, dividers, unselected chips.
+    border: '#D9DDE3',
     // UTA blue and a deeper red: both pass WCAG AA (4.5:1) as text on white and on the cards.
     primary: '#0064B1',
+    // Text and icons on a primary fill.
+    onPrimary: '#ffffff',
     danger: '#C62828',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-    primary: '#3c87f7',
+    text: '#F2F4F7',
+    // Near-black, not #000: the cards and the map sit just above it instead of floating on a void.
+    background: '#111214',
+    backgroundElement: '#1C1D21',
+    backgroundSelected: '#2A2C31',
+    surface: '#24262B',
+    textSecondary: '#A8ADB5',
+    border: '#2E3036',
+    // A lighter UTA blue: 7:1 as text on the cards. Too light for white text, hence onPrimary.
+    primary: '#6AABFF',
+    onPrimary: '#04182F',
     // Lighter red: 5.7:1 on the dark cards (the old red was 3.8:1).
     danger: '#FF6B6B',
   },

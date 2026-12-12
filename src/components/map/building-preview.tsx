@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
 
 import { projectPath } from '@/components/map/projection';
-import { POI_CATEGORY_COLORS } from '@/components/map/poi-marker';
+import { useCategoryColors } from '@/components/map/poi-marker';
 import type { PointOfInterest } from '@/types/map';
 
 // Empty space around the shape, as a fraction of its larger dimension, so the
@@ -12,6 +12,8 @@ const MARGIN_FRACTION = 0.18;
 type BuildingPreviewProps = {
   poi: PointOfInterest;
   height?: number;
+  /** Draw in this color instead of the category's (the loading placeholder's gray). */
+  color?: string;
 };
 
 /**
@@ -21,7 +23,8 @@ type BuildingPreviewProps = {
  * The building card's Outside view; Inside is IndoorMapView.
  * Renders nothing for POIs without a footprint.
  */
-export function BuildingPreview({ poi, height = 260 }: BuildingPreviewProps) {
+export function BuildingPreview({ poi, height = 260, color: colorOverride }: BuildingPreviewProps) {
+  const categoryColors = useCategoryColors();
   const outlines = poi.footprints.filter((outline) => outline.length >= 3).map(projectPath);
   if (outlines.length === 0) {
     return null;
@@ -34,7 +37,7 @@ export function BuildingPreview({ poi, height = 260 }: BuildingPreviewProps) {
   const width = Math.max(...xs) - minX;
   const shapeHeight = Math.max(...ys) - minY;
   const margin = Math.max(width, shapeHeight) * MARGIN_FRACTION;
-  const color = POI_CATEGORY_COLORS[poi.category];
+  const color = colorOverride ?? categoryColors[poi.category];
 
   return (
     <View style={[styles.container, { height }]}>

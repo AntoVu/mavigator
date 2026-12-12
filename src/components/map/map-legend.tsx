@@ -1,11 +1,13 @@
 import { Children, isValidElement, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { POI_CATEGORY_COLORS } from '@/components/map/poi-marker';
+import { useCategoryColors } from '@/components/map/poi-marker';
+import { Icon, type IconName } from '@/components/ui/icon';
+import { PopIn } from '@/components/ui/pop-in';
 import { POI_CATEGORY_LABELS, POI_CATEGORY_ORDER } from '@/constants/poi-categories';
-import { withOpacity } from '@/constants/schedule';
 import { CAMPUS_POIS } from '@/data/campus-pois';
 import { useTheme } from '@/hooks/use-theme';
+import { HOVER_FILL } from '@/components/ui/ripple';
 
 // Only the categories the map actually draws: a swatch for a kind of building nobody has
 // labeled yet would explain nothing.
@@ -17,10 +19,12 @@ const CATEGORIES_ON_MAP = POI_CATEGORY_ORDER.filter((category) =>
 export const MAP_OVERLAY_BOTTOM = Platform.OS === 'web' ? 0 : 85;
 
 /** The look shared by everything that floats over the map: near-opaque surface, soft shadow. */
-export function overlaySurface(backgroundElement: string) {
+export function overlaySurface(theme: { surface: string; border: string }) {
   return {
-    backgroundColor: withOpacity(backgroundElement, 0.94),
-    boxShadow: '0 2px 10px rgba(0, 0, 0, 0.18)',
+    backgroundColor: theme.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.border,
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.08), 0 4px 16px rgba(0, 0, 0, 0.12)',
   };
 }
 
@@ -33,45 +37,67 @@ export function LegendBox({ children }: { children: ReactNode }) {
   const colors = Children.toArray(children).flatMap((child) =>
     isValidElement<{ color?: string }>(child) && child.props.color ? [child.props.color] : []
   );
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ expanded: open }}
-      accessibilityLabel={open ? 'Hide legend' : 'Show legend'}
-      onPress={() => setOpen((current) => !current)}
-      style={[open ? styles.panel : styles.chip, overlaySurface(theme.backgroundElement)]}>
-      {open ? (
-        <>
+  const toggle = () => setOpen((current) => !current);
+  if (open) {
+    // Grows out of the chip's corner (bottom left).
+    return (
+      <PopIn origin="left bottom">
+        <Pressable
+          {...HOVER_FILL}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: true }}
+          accessibilityLabel="Hide legend"
+          onPress={toggle}
+          style={[styles.panel, overlaySurface(theme)]}>
           <Text style={[styles.panelTitle, { color: theme.textSecondary }]}>Legend</Text>
           <View style={styles.list}>{children}</View>
-        </>
-      ) : (
-        <>
-          <View style={styles.dots}>
-            {[...new Set(colors)].map((color, index) => (
-              <View
-                key={color}
-                style={[
-                  styles.dot,
-                  { backgroundColor: color, borderColor: theme.backgroundElement },
-                  index > 0 && styles.dotOverlap,
-                ]}
-              />
-            ))}
-          </View>
-          <Text style={[styles.chipLabel, { color: theme.text }]}>Legend</Text>
-        </>
-      )}
+        </Pressable>
+      </PopIn>
+    );
+  }
+  return (
+    <Pressable
+      {...HOVER_FILL}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: false }}
+      accessibilityLabel="Show legend"
+      onPress={toggle}
+      style={[styles.chip, overlaySurface(theme)]}>
+      <View style={styles.dots}>
+        {[...new Set(colors)].map((color, index) => (
+          <View
+            key={color}
+            style={[
+              styles.dot,
+              { backgroundColor: color, borderColor: theme.backgroundElement },
+              index > 0 && styles.dotOverlap,
+            ]}
+          />
+        ))}
+      </View>
+      <Text style={[styles.chipLabel, { color: theme.text }]}>Legend</Text>
     </Pressable>
   );
 }
 
-export function LegendRow({ color, label }: { color: string; label: string }) {
+/** One legend line: an icon in the color when the kind has one, else a plain swatch. */
+export function LegendRow({ color, label, icon, dashed }: { color: string; label: string; icon?: IconName; dashed?: boolean }) {
   const theme = useTheme();
 
   return (
     <View style={styles.row}>
-      <View style={[styles.swatch, { backgroundColor: color }]} />
+      {icon ? (
+        <Icon name={icon} color={color} size={14} />
+      ) : (
+        <View
+          style={[
+            styles.swatch,
+            dashed
+              ? { borderWidth: 1.5, borderStyle: 'dashed', borderColor: color, backgroundColor: `${color}26` }
+              : { backgroundColor: color },
+          ]}
+        />
+      )}
       <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
     </View>
   );
@@ -79,14 +105,16 @@ export function LegendRow({ color, label }: { color: string; label: string }) {
 
 export function MapLegend() {
   const theme = useTheme();
+  const categoryColors = useCategoryColors();
 
   return (
     <LegendBox>
       {CATEGORIES_ON_MAP.map((category) => (
         <LegendRow
           key={category}
-          color={POI_CATEGORY_COLORS[category]}
+          color={categoryColors[category]}
           label={POI_CATEGORY_LABELS[category]}
+          icon={category}
         />
       ))}
       <LegendRow color={theme.textSecondary} label="Parking lot / garage" />
@@ -137,14 +165,15 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
   swatch: {
     width: 9,
     height: 9,
     borderRadius: 5,
+    marginHorizontal: 2.5,
   },
   label: {
-    fontSize: 11,
+    fontSize: 12,
   },
 });

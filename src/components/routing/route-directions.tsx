@@ -5,6 +5,7 @@ import { Spacing } from '@/constants/theme';
 import type { DirectionStep } from '@/routing/directions';
 import { formatDistance } from '@/routing/format';
 import { useDistanceUnit } from '@/state/distance-unit';
+import { HOVER_FILL } from '@/components/ui/ripple';
 
 type DirectionListProps = {
   steps: DirectionStep[];
@@ -24,6 +25,7 @@ export function DirectionList({ steps, onPressStep }: DirectionListProps) {
     <ScrollView style={styles.list}>
       {steps.map((step, index) => (
         <Pressable
+          {...HOVER_FILL}
           key={index}
           accessibilityRole="button"
           disabled={!onPressStep}

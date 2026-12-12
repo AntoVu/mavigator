@@ -15,7 +15,7 @@ import { useHasHydrated } from '@/hooks/use-has-hydrated';
 import { useTheme } from '@/hooks/use-theme';
 import { CONTENT_MAX_WIDTH } from '@/hooks/use-wide-layout';
 import type { ScheduleClass } from '@/types/schedule';
-import { RIPPLE } from '@/components/ui/ripple';
+import { HOVER_TEXT, RIPPLE } from '@/components/ui/ripple';
 
 export default function ScheduleScreen() {
   const router = useRouter();
@@ -77,6 +77,7 @@ export default function ScheduleScreen() {
           <View style={styles.headerActions}>
             {isEditing ? (
               <Pressable
+                {...HOVER_TEXT}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: selected.length !== 1 }}
                 disabled={selected.length !== 1}
@@ -90,6 +91,7 @@ export default function ScheduleScreen() {
             ) : null}
             {isEditing ? (
               <Pressable
+                {...HOVER_TEXT}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: selected.length === 0 }}
                 disabled={selected.length === 0}
@@ -103,6 +105,7 @@ export default function ScheduleScreen() {
             ) : null}
             {isEditing || classes.length > 0 ? (
               <Pressable
+                {...HOVER_TEXT}
                 accessibilityRole="button"
                 onPress={isEditing ? finishEditing : () => setIsEditing(true)}
                 hitSlop={8}>
@@ -136,14 +139,38 @@ export default function ScheduleScreen() {
           )}
           ListEmptyComponent={
             <ThemedText type="small" themeColor="textSecondary" style={styles.emptyText}>
-              {day === null || classes.length === 0
-                ? 'No classes in your schedule.'
-                : `No classes on ${WEEKDAY_NAMES[day]}.`}
+              {classes.length === 0
+                ? 'No classes yet. Add them one at a time, or paste your schedule from MyMav.'
+                : day === null
+                  ? 'No classes in your schedule.'
+                  : `No classes on ${WEEKDAY_NAMES[day]}.`}
             </ThemedText>
           }
-          // Where the next class will appear: tap it to add one.
+          // An empty schedule: adding is the one thing to do, so it's the filled button, and the
+          // MyMav import sits under it. Otherwise a dashed card where the next class will appear.
           ListFooterComponent={
-            isEditing ? null : (
+            isEditing ? null : classes.length === 0 ? (
+              <View style={styles.firstActions}>
+                <Pressable
+                  {...RIPPLE}
+                  accessibilityRole="button"
+                  onPress={() => setIsAddSheetVisible(true)}
+                  style={[styles.addButton, { backgroundColor: theme.primary }]}>
+                  <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
+                    Add a class
+                  </ThemedText>
+                </Pressable>
+                <Pressable
+                  {...HOVER_TEXT}
+                  accessibilityRole="link"
+                  hitSlop={8}
+                  onPress={() => router.push('/schedule/import')}>
+                  <ThemedText type="linkPrimary" style={styles.action}>
+                    Import from MyMav
+                  </ThemedText>
+                </Pressable>
+              </View>
+            ) : (
               <Pressable
                 {...RIPPLE}
                 accessibilityRole="button"
@@ -229,6 +256,13 @@ const styles = StyleSheet.create({
   emptyText: {
     textAlign: 'center',
     paddingVertical: Spacing.four,
+  },
+  firstActions: { alignItems: 'center', gap: Spacing.three },
+  addButton: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderRadius: Spacing.three,
   },
   // Same footprint as a class card (ClassListItem: radius Spacing.three, padding Spacing.three, two
   // text lines), drawn as a dashed outline.

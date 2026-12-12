@@ -27520,7 +27520,7 @@
     ]
    }
   },
-  "academic-thermal-energy-plant": {
+  "administration-thermal-energy-plant": {
    "floors": ["1","2"],
    "hallways": [
     {
@@ -119348,7 +119348,7 @@
     ]
    ]
   },
-  "academic-health-center": {
+  "student-health-center": {
    "floors": ["B","1"],
    "hallways": [
     {
@@ -239661,7 +239661,7 @@
     ]
    ]
   },
-  "academic-swift-center": {
+  "administration-swift-center": {
    "floors": ["1","2"],
    "hallways": [
     {
@@ -241630,7 +241630,7 @@
     ]
    ]
   },
-  "academic-wetsel-building": {
+  "administration-wetsel-building": {
    "floors": ["1","2"],
    "hallways": [
     {
@@ -245594,7 +245594,7 @@
     ]
    }
   },
-  "misc-college-park-center": {
+  "outdoor-college-park-center": {
    "floors": ["0","1","2"],
    "rooms": [
     {

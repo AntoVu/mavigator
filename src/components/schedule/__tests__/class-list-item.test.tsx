@@ -154,7 +154,7 @@ describe('ClassListItem status tags', () => {
     const joinedText = JSON.stringify(texts);
 
     expect(joinedText).toContain('Upcoming class');
-    expect(joinedText).toContain('Starts in 47 mins');
+    expect(joinedText).toContain('Starts in 47 min');
     expect(joinedText).not.toContain('In progress');
 
     act(() => {

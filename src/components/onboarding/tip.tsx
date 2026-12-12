@@ -5,6 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { dismissTip, useShowTip, type TipId } from '@/state/onboarding';
+import { HOVER_TEXT } from '@/components/ui/ripple';
 
 /**
  * A one-time tip where a hidden feature is (long-press, the start chip...). Shows after the welcome
@@ -16,11 +17,11 @@ export function Tip({ id, text, style }: { id: TipId; text: string; style?: Styl
   if (!show) return null;
 
   return (
-    <View accessibilityRole="alert" style={[styles.tip, overlaySurface(theme.backgroundElement), style]}>
+    <View accessibilityRole="alert" style={[styles.tip, overlaySurface(theme), style]}>
       <ThemedText type="small" style={styles.text}>
         {text}
       </ThemedText>
-      <Pressable accessibilityRole="button" accessibilityLabel="Got it, hide this tip" onPress={() => dismissTip(id)} hitSlop={8}>
+      <Pressable {...HOVER_TEXT} accessibilityRole="button" accessibilityLabel="Got it, hide this tip" onPress={() => dismissTip(id)} hitSlop={8}>
         <ThemedText type="smallBold" style={{ color: theme.primary }}>
           Got it
         </ThemedText>

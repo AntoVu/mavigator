@@ -1,7 +1,7 @@
 {
  "version": 1,
  "buildings": {
-  "academic-swift-center": {
+  "administration-swift-center": {
    "floors": ["1","2"],
    "hallways": [
     {
