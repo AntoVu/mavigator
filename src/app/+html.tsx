@@ -143,7 +143,6 @@ body::before {
 [data-ripple]:not([aria-disabled='true']):active::after { background: var(--press); opacity: 1; transition: none; }
 @media (prefers-reduced-motion: reduce) {
   [data-ripple], [data-ripple]:active { transform: none; transition: none; }
-}
 }`;
 
 /*
