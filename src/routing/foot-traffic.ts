@@ -1,6 +1,6 @@
 import { etaMinutes, type TravelMode } from '@/routing/eta';
 import { formatDuration } from '@/routing/format';
-import type { GraphStep, WalkGraph } from '@/routing/graph';
+import { edgeShape as shapeOf, type GraphStep, type WalkGraph } from '@/routing/graph';
 import type { Coordinate } from '@/types/map';
 
 /**
@@ -77,7 +77,7 @@ function edgeShape(graph: WalkGraph, edgeId: string): Coordinate[] | null {
   const to = edge && graph.nodeById.get(edge.toNodeId);
   // The zones are outdoors: hallways under them stay as they are.
   if (!edge || !from || !to || from.level !== undefined || to.level !== undefined) return null;
-  return edge.path ?? [from.coordinate, to.coordinate];
+  return shapeOf(graph, edge);
 }
 
 function passesThrough(shape: Coordinate[], box: CrowdBounds): boolean {
@@ -85,9 +85,17 @@ function passesThrough(shape: Coordinate[], box: CrowdBounds): boolean {
   return shape.some((point, i) => i > 0 && segmentInBox(shape[i - 1], point, box));
 }
 
-/** Every outdoor edge that runs through one of `zones`. */
+const crowdedByGraph = new WeakMap<WalkGraph, Map<string, Set<string>>>();
+
+/** Every outdoor edge that runs through one of `zones`. Worked out once per graph and set of zones. */
 export function crowdedEdgeIds(graph: WalkGraph, zones: CrowdZone[]): Set<string> {
+  let known = crowdedByGraph.get(graph);
+  if (!known) crowdedByGraph.set(graph, (known = new Map()));
+  const key = JSON.stringify(zones.map((zone) => zone.bounds));
+  const found = known.get(key);
+  if (found) return found;
   const crowded = new Set<string>();
+  known.set(key, crowded);
   if (zones.length === 0) return crowded;
   for (const edgeId of graph.edgeById.keys()) {
     const shape = edgeShape(graph, edgeId);
