@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { BUILDING_ALIASES } from '@/data/building-aliases';
 import { CAMPUS_BOUNDS } from '@/constants/campus';
 import { CROWD_ZONES } from '@/constants/foot-traffic';
@@ -7,12 +10,16 @@ import { CAMPUS_LOTS } from '@/data/campus-lots';
 import { CAMPUS_POIS } from '@/data/campus-pois';
 import { CAMPUS_STREETS } from '@/data/campus-streets';
 import { WALKWAY_EDGES, WALKWAY_NODES } from '@/data/campus-walkways';
-import INDOOR_EDITS from '@/data/indoor-edits.json';
 import { loadAllIndoor } from '@/routing/__fixtures__/all-indoor';
 import { crowdedEdgeIds } from '@/routing/foot-traffic';
 import { distanceMeters } from '@/routing/geo';
 import type { WalkGraph } from '@/routing/graph';
 import type { Coordinate, MapEdge, MapNode } from '@/types/map';
+
+// Read rather than imported: TypeScript would work out a type for all 12 MB of it, half of a type check.
+const INDOOR_EDITS: { buildings: Record<string, { floors: string[] }> } = JSON.parse(
+  fs.readFileSync(path.join(__dirname, '../indoor-edits.json'), 'utf8')
+);
 
 // Indoor data is one file per building, loaded on demand in the app; here, all of it.
 let INDOOR_NODES: MapNode[] = [];
@@ -136,35 +143,24 @@ describe('campus streets', () => {
   });
 });
 
+/** What a check over thousands of nodes or edges compares with []: the ones that break it. One expect() each took seconds. */
+const idsOf = (broken: { id: string }[]) => broken.map(({ id }) => id);
+
 describe('walkway graph', () => {
   const nodeIds = new Set(WALKWAY_NODES.map((node) => node.id));
 
   it('has unique node ids and points every edge at nodes that exist', () => {
     expectUnique(WALKWAY_NODES.map((node) => node.id));
     expectUnique(WALKWAY_EDGES.map((edge) => edge.id));
-    for (const edge of WALKWAY_EDGES) {
-      expect({ id: edge.id, resolves: nodeIds.has(edge.fromNodeId) && nodeIds.has(edge.toNodeId) }).toEqual(
-        { id: edge.id, resolves: true }
-      );
-    }
+    expect(idsOf(WALKWAY_EDGES.filter((edge) => !nodeIds.has(edge.fromNodeId) || !nodeIds.has(edge.toNodeId)))).toEqual([]);
   });
 
   it('gives every edge a positive length and joins two different nodes', () => {
-    for (const edge of WALKWAY_EDGES) {
-      expect({ id: edge.id, ok: edge.distanceMeters > 0 && edge.fromNodeId !== edge.toNodeId }).toEqual({
-        id: edge.id,
-        ok: true,
-      });
-    }
+    expect(idsOf(WALKWAY_EDGES.filter((edge) => !(edge.distanceMeters > 0) || edge.fromNodeId === edge.toNodeId))).toEqual([]);
   });
 
   it('keeps every node inside the campus bounds', () => {
-    for (const node of WALKWAY_NODES) {
-      expect({ id: node.id, inside: isInsideBounds(node.coordinate) }).toEqual({
-        id: node.id,
-        inside: true,
-      });
-    }
+    expect(idsOf(WALKWAY_NODES.filter((node) => !isInsideBounds(node.coordinate)))).toEqual([]);
   });
 
   // The one that matters for routing: a second component means some start or destination can
@@ -222,7 +218,7 @@ describe('indoor graph', () => {
   beforeAll(() => INDOOR_NODES.forEach((node) => indoorIds.add(node.id)));
   const poiIds = new Set(CAMPUS_POIS.map((poi) => poi.id));
   const floorsOf = new Map<string, string[]>(
-    Object.entries(INDOOR_EDITS.buildings as Record<string, { floors: string[] }>).flatMap(([abbr, b]) => {
+    Object.entries(INDOOR_EDITS.buildings).flatMap(([abbr, b]) => {
       const poi = CAMPUS_POIS.find((p) => p.abbreviation === abbr || p.id === abbr || BUILDING_ALIASES[p.id]?.codes?.includes(abbr));
       return poi ? [[poi.id, b.floors] as [string, string[]]] : [];
     })
@@ -240,20 +236,16 @@ describe('indoor graph', () => {
   });
 
   it('puts every node in a real building, on one of its floors', () => {
-    for (const node of INDOOR_NODES) {
-      expect({ id: node.id, poi: poiIds.has(node.poiId ?? '') }).toEqual({ id: node.id, poi: true });
-      expect({ id: node.id, floor: floorsOf.get(node.poiId!)?.includes(node.level ?? '') }).toEqual({
-        id: node.id,
-        floor: true,
-      });
-    }
+    expect(idsOf(INDOOR_NODES.filter((node) => !poiIds.has(node.poiId ?? '')))).toEqual([]);
+    expect(idsOf(INDOOR_NODES.filter((node) => !floorsOf.get(node.poiId!)?.includes(node.level ?? '')))).toEqual([]);
   });
 
   it('gives every mapped building a way in from outdoors', () => {
     const joined = new Set<string>();
+    const byId = new Map(INDOOR_NODES.map((node) => [node.id, node]));
     for (const edge of INDOOR_EDGES) {
       const outdoor = outdoorIds.has(edge.fromNodeId) ? edge.fromNodeId : outdoorIds.has(edge.toNodeId) ? edge.toNodeId : null;
-      const inside = INDOOR_NODES.find((n) => n.id === (outdoor === edge.fromNodeId ? edge.toNodeId : edge.fromNodeId));
+      const inside = byId.get(outdoor === edge.fromNodeId ? edge.toNodeId : edge.fromNodeId);
       if (outdoor && inside?.poiId) joined.add(inside.poiId);
     }
     expect([...new Set(INDOOR_NODES.map((node) => node.poiId!))].filter((id) => !joined.has(id))).toEqual([]);

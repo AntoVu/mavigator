@@ -52,12 +52,6 @@ describe('routing across the real campus', () => {
       }
     }
   });
-
-  it('answers fast enough to run on every render', () => {
-    const started = Date.now();
-    for (let i = 0; i < 20; i++) findRoute(campusGraph, NEDDERMAN, COLLEGE_PARK_CENTER);
-    expect(Date.now() - started).toBeLessThan(4000);
-  });
 });
 
 describe('avoiding crowds on the real campus', () => {

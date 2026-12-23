@@ -6,7 +6,6 @@ import {
   lotStatus,
   normalizePermitChoice,
   NO_PERMIT,
-  PARKING_COLORS,
   PARKING_LOT_IDS,
   PARKING_PERMIT_CHOICES,
   PARKING_PERMIT_GROUPS,
@@ -94,17 +93,6 @@ describe('parking permit choices', () => {
     expect(normalizePermitChoice('Resident West')).toBe('Resident West');
     expect(normalizePermitChoice('Not a pass')).toBe(NO_PERMIT);
     expect(permitFromChoice('Reduced Rate Lot 29' as never)).toBe('Reduced Rate');
-  });
-
-  it('has a color for every permission a lot can have', () => {
-    for (const lotId of ALL_LOTS) {
-      for (const choice of PARKING_PERMIT_CHOICES) {
-        for (const now of [WEEKDAY_MORNING, WEEKDAY_AFTERNOON, SUNDAY]) {
-          const permission = getParkingPermission(permitFromChoice(choice), lotId, now);
-          expect(PARKING_COLORS[permission]).toBeDefined();
-        }
-      }
-    }
   });
 });
 

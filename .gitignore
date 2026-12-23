@@ -22,6 +22,9 @@ expo-env.d.ts
 # Metro
 .metro-health-check*
 
+# Metro, Jest and TypeScript's saved work (tools/deploy.sh)
+.cache/
+
 # debug
 npm-debug.*
 yarn-debug.*

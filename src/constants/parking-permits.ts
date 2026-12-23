@@ -54,12 +54,6 @@ export function permitFromChoice(choice: ParkingPermitChoice): ParkingPermit | n
 export const PARKING_DISCLAIMER =
   "These rules are our best reading of UTA's parking maps and may be out of date. Check UTA Parking & Transportation's official rules and the signs at the lot before you park.";
 
-export const PARKING_COLORS = {
-  allowed: '#22C55E',
-  restricted: '#E5484D',
-  timeRestricted: '#FACC15',
-} as const;
-
 // Ids match CAMPUS_LOTS where the lot is traced. The rest have rules but no footprint yet, so
 // they paint nothing until someone traces them into src/data/campus-lots.ts with the same id.
 export const PARKING_LOT_IDS = {

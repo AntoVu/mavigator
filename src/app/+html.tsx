@@ -63,6 +63,17 @@ export default function Root({ children }: PropsWithChildren) {
 // body::before: a dark fade behind the status bar so its white clock stays readable on light
 // screens. Its height is the top safe-area inset, so it only appears in the Home Screen app.
 const pageStyle = `
+/* Fonts.web in constants/theme.ts. Here rather than in a stylesheet of its own, which held up the first paint
+   for a trip to the server. */
+:root {
+  --font-display:
+    Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,
+    Segoe UI Symbol, Noto Color Emoji;
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
+  --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
+  --font-serif: Georgia, 'Times New Roman', serif;
+}
 @font-face {
   font-family: 'Inter';
   font-style: normal;

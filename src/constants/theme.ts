@@ -1,8 +1,6 @@
 // The app's design tokens. Read them through useTheme() rather than importing Colors directly,
 // so components follow the light/dark choice from Settings > Theme.
 
-import '@/global.css';
-
 import { Platform } from 'react-native';
 
 export const Colors = {
