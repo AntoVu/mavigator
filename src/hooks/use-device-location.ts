@@ -44,10 +44,8 @@ export function useDeviceLocation() {
             timeInterval: 5_000,
           },
           (position) => {
-            setGpsLocation({
-              lat: position.coords.latitude,
-              lng: position.coords.longitude,
-            });
+            const { latitude, longitude, accuracy, speed } = position.coords;
+            setGpsLocation({ lat: latitude, lng: longitude }, accuracy ?? undefined, speed, position.timestamp);
           }
         );
       } catch {

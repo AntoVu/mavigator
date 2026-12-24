@@ -1,3 +1,4 @@
+import { createGpsFilter } from '@/routing/gps-filter';
 import { createStore, useStore } from '@/state/create-store';
 import type { Coordinate } from '@/types/map';
 
@@ -14,6 +15,8 @@ export type UserLocationSource = 'gps' | 'pinned';
 export type UserLocation = {
   coordinate: Coordinate;
   source: UserLocationSource;
+  /** How sure the phone is of it, in meters. A pin is exactly where it was dropped. */
+  accuracy?: number;
 };
 
 export type LocationPermission = 'unknown' | 'granted' | 'denied' | 'unavailable';
@@ -29,10 +32,22 @@ export function useLocationPermission(): LocationPermission {
   return useStore(locationPermissionStore);
 }
 
-/** Records a fix from the device, unless a hand-dropped pin is standing in for one. */
-export function setGpsLocation(coordinate: Coordinate) {
-  if (userLocationStore.get()?.source === 'pinned') return;
-  userLocationStore.set({ coordinate, source: 'gps' });
+const gps = createGpsFilter();
+
+/**
+ * Records a fix from the device, unless a hand-dropped pin is standing in for one. A fix with an
+ * accuracy is smoothed first (gps-filter.ts), and one that is only noise changes nothing.
+ */
+export function setGpsLocation(coordinate: Coordinate, accuracy?: number, speed?: number | null, time = Date.now()) {
+  const known = userLocationStore.get();
+  if (known?.source === 'pinned') return;
+  if (accuracy === undefined) {
+    userLocationStore.set({ coordinate, source: 'gps' });
+    return;
+  }
+  if (!known) gps.forget();
+  const steady = gps.push({ coordinate, accuracy, speed, time });
+  if (steady) userLocationStore.set({ coordinate: steady, source: 'gps', accuracy });
 }
 
 export function setPinnedLocation(coordinate: Coordinate) {

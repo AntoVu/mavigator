@@ -14,7 +14,6 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Chip } from '@/components/ui/chip';
 import { Spacing } from '@/constants/theme';
-import { findBuilding } from '@/data/buildings';
 import { CAMPUS_POIS } from '@/data/campus-pois';
 import { useHasHydrated } from '@/hooks/use-has-hydrated';
 import { usePlaceRoute, type RouteTarget } from '@/hooks/use-place-route';
@@ -22,18 +21,22 @@ import { useTheme } from '@/hooks/use-theme';
 import { PANEL_WIDTH } from '@/hooks/use-wide-layout';
 import { amenityById, amenityPlace } from '@/routing/amenities';
 import { hasIndoorData } from '@/routing/campus-graph';
-import { routeDirections } from '@/routing/directions';
 import type { TravelMode } from '@/routing/eta';
+import type { StartPoint } from '@/routing/start-point';
 import { floorLabel, unmappedFloorOf } from '@/routing/floors';
 import { crowdNote } from '@/routing/foot-traffic';
 import { formatDistance, formatDuration } from '@/routing/format';
 import { insideRing } from '@/routing/geo';
-import { entranceSide, legTimes, type RouteLegs } from '@/routing/legs';
+import { legTimes, type RouteLegs } from '@/routing/legs';
 import { avoidCrowdsStore, useAvoidCrowds } from '@/state/avoid-crowds';
 import { useDistanceUnit, type DistanceUnit } from '@/state/distance-unit';
 import { dropPin } from '@/state/start-point';
-import { useUserLocation } from '@/state/user-location';
+import { useLocationPermission, useUserLocation } from '@/state/user-location';
 import { HOVER_FILL, RIPPLE } from '@/components/ui/ripple';
+
+/** How long to wait for a first GPS fix before asking where to start, and a beat to see the screen when it's off. */
+const FINDING_MS = 6000;
+const ASK_DELAY_MS = 400;
 
 type RouteScreenProps = {
   /** Where to; null when the class or place it came from no longer exists. */
@@ -60,9 +63,28 @@ export function RouteScreen({ target: wanted, title, indoorHref, backHref }: Rou
   const router = useRouter();
   const theme = useTheme();
   const { top } = useSafeAreaInsets();
-  const { startPoint, start, destination, room, route, legs, staffOnly, crowds, loading, building } = usePlaceRoute(target);
+  const userLocation = useUserLocation();
+  const { startPoint, start, destination, room, route, legs, directions, staffOnly, crowds, loading, missing, building } =
+    usePlaceRoute(target);
   const avoidCrowds = useAvoidCrowds();
   const [isStartSheetVisible, setIsStartSheetVisible] = useState(false);
+  // Nothing to start from (GPS off or off campus, nothing picked): open the picker, once, so Go always
+  // leads to a route instead of a line of small print. GPS gets a moment to answer first.
+  const permission = useLocationPermission();
+  const needsStart = !!target && !startPoint;
+  const isFinding = needsStart && (permission === 'unknown' || permission === 'granted') && !userLocation;
+  const [hasAsked, setHasAsked] = useState(false);
+  useEffect(() => {
+    if (!needsStart || hasAsked) return;
+    const ask = setTimeout(
+      () => {
+        setIsStartSheetVisible(true);
+        setHasAsked(true);
+      },
+      isFinding ? FINDING_MS : ASK_DELAY_MS
+    );
+    return () => clearTimeout(ask);
+  }, [needsStart, isFinding, hasAsked]);
   const [mode, setMode] = useState<TravelMode>('walking');
   const unit = useDistanceUnit();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -71,7 +93,6 @@ export function RouteScreen({ target: wanted, title, indoorHref, backHref }: Rou
   const askGoAround = !avoidCrowds && !keepRoute && crowds.through.length > 0;
   // UC-05: GPS (or a dropped pin) inside the building offers the indoor screen. Offered, not
   // automatic: a fix drifting past a wall shouldn't move the user to another screen.
-  const userLocation = useUserLocation();
   const isInside =
     !!userLocation && !!destination?.footprints.some((ring) => insideRing(ring, userLocation.coordinate));
 
@@ -85,10 +106,6 @@ export function RouteScreen({ target: wanted, title, indoorHref, backHref }: Rou
 
   // Back within this tab's stack; opened from elsewhere (or a deep link), to backHref.
   const goBack = () => (router.canDismiss() ? router.dismiss() : router.replace(backHref));
-  const entranceName =
-    destination && legs?.entrance
-      ? `${destination.name} (${entranceSide(legs.entrance.coordinate, destination.coordinate)} entrance)`
-      : destination?.name;
   const wantedRoom = target && 'room' in target ? target.room : undefined;
   const amenity = target && 'amenity' in target ? target.amenity : undefined;
   const missingRoom = !!destination && !!wantedRoom && !!route && !room && hasIndoorData(destination.id);
@@ -165,6 +182,7 @@ export function RouteScreen({ target: wanted, title, indoorHref, backHref }: Rou
                 style={styles.centered}>
                 {summaryFor({
                   startPoint,
+                  isFinding,
                   start,
                   destination,
                   route,
@@ -220,19 +238,15 @@ export function RouteScreen({ target: wanted, title, indoorHref, backHref }: Rou
         ) : null}
         {missingRoom ? (
           <ThemedText type="small" themeColor="textSecondary">
-            {unmappedFloor
+            {missing
+              ? "The indoor map couldn't be downloaded, so this ends at the building. Check your connection and open this again."
+              : unmappedFloor
               ? `${floorLabel(unmappedFloor)} isn't mapped yet, so the route to Room ${wantedRoom} ends at the building.`
               : `Room ${wantedRoom} is not on the indoor map yet, so this ends at the building.`}
           </ThemedText>
         ) : null}
         {legs?.outdoor ? (
-          <DirectionList
-            steps={routeDirections(legs.outdoor.path, {
-              pathNodes: legs.outdoor.pathNodes,
-              destinationName: entranceName,
-              buildingName: (poiId) => findBuilding(poiId)?.name,
-            })}
-          />
+          <DirectionList steps={directions} />
         ) : null}
       </MapDrawer>
 
@@ -255,6 +269,7 @@ export function RouteScreen({ target: wanted, title, indoorHref, backHref }: Rou
 /** One line saying either how far the walk is, or exactly what is stopping us working it out. */
 function summaryFor({
   startPoint,
+  isFinding,
   start,
   destination,
   route,
@@ -265,10 +280,12 @@ function summaryFor({
   staffRoom,
   lookingFor,
 }: {
-  startPoint: unknown;
+  startPoint: StartPoint | null;
+  /** Nothing picked, and GPS hasn't answered yet. */
+  isFinding: boolean;
   start: { label: string } | null;
   destination: unknown;
-  route: { totalDistanceMeters: number } | null;
+  route: unknown;
   legs: RouteLegs | null;
   mode: TravelMode;
   unit: DistanceUnit;
@@ -280,16 +297,21 @@ function summaryFor({
   staffRoom?: string;
 }): string {
   if (!destination && !lookingFor) return 'That building is not on the map.';
+  if (isFinding) return 'Finding your location…';
   if (!startPoint) return 'Pick a starting point to see the walk there.';
   if (loading) return 'Loading the indoor map…';
   if (!start) return 'That starting point is unavailable right now. Pick another.';
   if (!destination) return `No ${lookingFor!.toLowerCase()} on the indoor maps can be reached from here.`;
   if (staffRoom) return `Room ${staffRoom} is in a staff-only area, so there's no public way in.`;
-  if (!route || !legs) return 'No walking route found between those two places.';
+  if (!route || !legs) {
+    return startPoint.kind === 'currentLocation'
+      ? "You're too far from campus to walk there. Pick another starting point."
+      : 'No walking route found between those two places.';
+  }
 
   // Biking only covers the way to the door; inside is always walking pace.
   const times = legTimes(legs, mode);
-  const distance = formatDistance(route.totalDistanceMeters, unit);
+  const distance = formatDistance((legs.outdoor?.meters ?? 0) + (legs.indoor?.meters ?? 0), unit);
   const verb = mode === 'biking' ? 'bike' : 'walk';
   if (!legs.indoor) return `${formatDuration(times.outdoorMinutes)} ${verb} · ${distance}`;
   const inside = `${formatDuration(times.indoorMinutes)} inside`;

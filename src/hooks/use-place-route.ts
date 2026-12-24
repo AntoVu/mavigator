@@ -6,7 +6,10 @@ import { CAMPUS_POIS } from '@/data/campus-pois';
 import { closestBuildingsWith, nearestAmenity, type AmenityId } from '@/routing/amenities';
 import { getCampusGraph, useCampusGraph } from '@/routing/campus-graph';
 import { activeCrowdZones, crowdCost, crowdedEdgeIds, crowdFactor, zonesOnRoute } from '@/routing/foot-traffic';
-import { splitRoute } from '@/routing/legs';
+import { remainingDirections, routeDirections } from '@/routing/directions';
+import { followWalk, remainingLeg } from '@/routing/follow';
+import { insideRing } from '@/routing/geo';
+import { entranceSide, splitRoute, type RouteLegs } from '@/routing/legs';
 import { findRoomNode } from '@/routing/rooms';
 import { findRoute } from '@/routing/route';
 import { resolveStartPoint, type StartPoint } from '@/routing/start-point';
@@ -14,6 +17,7 @@ import { useAvoidCrowds } from '@/state/avoid-crowds';
 import { useStaffRoutes } from '@/state/staff-routes';
 import { useStartPoint } from '@/state/start-point';
 import { useUserLocation } from '@/state/user-location';
+import type { Coordinate } from '@/types/map';
 
 /** Where a route goes: a building, and a room in it when there is one; or the nearest of an amenity. */
 export type RouteTarget = { buildingId: string; room?: string } | { amenity: AmenityId };
@@ -34,6 +38,7 @@ export function usePlaceRoute(target: RouteTarget | null | undefined, from?: Sta
   const { currentTime } = useSchedule();
   // The destination's inside (best entrance, the room's door) and a room start's building.
   const placeId = target && 'buildingId' in target ? target.buildingId : undefined;
+  const roomNumber = target && 'room' in target ? target.room : undefined;
   const amenity = target && 'amenity' in target ? target.amenity : undefined;
   // Resolved before the graph hook, to know which buildings to load for "nearest"; the hook
   // re-renders as buildings load, so getCampusGraph() is current here.
@@ -45,7 +50,7 @@ export function usePlaceRoute(target: RouteTarget | null | undefined, from?: Sta
         findRoom: (poiId, roomNumber) => findRoomNode(getCampusGraph(), poiId, roomNumber),
       })
     : null;
-  const { graph: campusGraph, ready, building } = useCampusGraph(
+  const { graph: campusGraph, ready, missing, building } = useCampusGraph(
     placeId,
     startPoint?.kind === 'room' ? startPoint.poiId : undefined,
     // The nearest amenity: the few closest buildings that have one.
@@ -54,55 +59,100 @@ export function usePlaceRoute(target: RouteTarget | null | undefined, from?: Sta
   // Leaving from a building starts at its nearest door.
   const fromPoiId = startPoint?.kind === 'building' ? startPoint.poiId : undefined;
 
-  // Dijkstra over ~2,200 nodes. Left to the React Compiler to memoize rather than a manual
-  // useMemo: it refuses to optimize code whose hand-written memo it cannot verify, and then
-  // loses memoization for the whole component -- which costs more than it saves here.
-  // The nearest amenity is found first (one search to all of them), then routed to like a room's door.
-  const nearest =
-    amenity && ready && start
-      ? nearestAmenity(campusGraph, start.coordinate, amenity, { fromNodeId: start.nodeId, fromPoiId, allowRestricted: staff })
-      : null;
-  const destination = findBuilding(placeId ?? nearest?.poiId ?? '');
-  const room =
-    nearest ?? (target && 'room' in target && target.room ? findRoomNode(campusGraph, target.buildingId, target.room) : null);
   // Busy now (the app's clock, so the Developer clock moves it too); avoided only when switched on.
   const busy = activeCrowdZones(CROWD_ZONES, currentTime);
-  const edgeCost =
-    avoidCrowds && busy.length > 0
-      ? crowdCost(crowdedEdgeIds(campusGraph, busy), crowdFactor(busy, currentTime))
-      : undefined;
-  // `cost` null: the direct walk (undefined would fall back to the default).
-  const routeTo = (allowRestricted: boolean, cost: typeof edgeCost | null = edgeCost) =>
-    start && destination
-      ? findRoute(campusGraph, start.coordinate, room ? room.coordinate : destination.coordinate, {
-          toNodeId: room?.id,
-          toPoiId: room ? undefined : destination.id,
-          fromNodeId: start.nodeId,
-          fromPoiId,
-          allowRestricted,
-          edgeCost: cost ?? undefined,
-        })
-      : null;
+  const avoiding = avoidCrowds && busy.length > 0;
+  const factor = crowdFactor(busy, currentTime);
+
+  // Everything decided at once when a walk is planned: where it ends (the nearest amenity is found first,
+  // one search to all of them, then routed to like a room's door), the way there, the direct way it would
+  // have been without avoiding crowds, and whether only a staff door is stopping it.
+  const plan = (from: Coordinate) => {
+    const ends = { fromNodeId: start?.nodeId, fromPoiId, fromSidewalk: startPoint?.kind === 'currentLocation' };
+    const nearest = amenity ? nearestAmenity(campusGraph, from, amenity, { ...ends, allowRestricted: staff }) : null;
+    const destination = findBuilding(placeId ?? nearest?.poiId ?? '');
+    const room = nearest ?? (placeId && roomNumber ? findRoomNode(campusGraph, placeId, roomNumber) : null);
+    const edgeCost = avoiding ? crowdCost(crowdedEdgeIds(campusGraph, busy), factor) : undefined;
+    const routeTo = (allowRestricted: boolean, cost?: typeof edgeCost) =>
+      destination
+        ? findRoute(campusGraph, from, room ? room.coordinate : destination.coordinate, {
+            ...ends,
+            toNodeId: room?.id,
+            toPoiId: room ? undefined : destination.id,
+            allowRestricted,
+            edgeCost: cost,
+          })
+        : null;
+    const route = routeTo(staff, edgeCost);
+    return {
+      route,
+      destination,
+      room,
+      legs: route && destination ? splitRoute(route, campusGraph, destination.id) : null,
+      direct: edgeCost ? routeTo(staff) : route,
+      // No public way in, but a staff-only hallway reaches it. ponytail: a second search, only on failure.
+      staffOnly: !staff && !route && !!room && !!routeTo(true),
+    };
+  };
+
   // Until the building's inside is in, a route would only reach its door: wait for it instead.
-  const route = ready ? routeTo(staff) : null;
-  // The walk without avoiding, to say what avoiding skipped and what it cost (UC-04).
-  const direct = edgeCost && ready ? routeTo(staff, null) : route;
+  // A walk from where the user is standing is followed rather than planned again at each GPS fix (follow.ts).
+  const isLive = startPoint?.kind === 'currentLocation' && userLocation?.source === 'gps';
+  const walk =
+    !ready || !start
+      ? null
+      : isLive
+        ? followWalk({
+            key: `${placeId ?? amenity}|${roomNumber ?? ''}`,
+            inputs: [campusGraph, staff, avoiding && busy.map((zone) => zone.id).join(), avoiding && factor],
+            position: start.coordinate,
+            accuracy: userLocation?.accuracy,
+            hasArrived: (planned) =>
+              !!planned.destination?.footprints.some((ring) => insideRing(ring, start.coordinate)),
+            makePlan: plan,
+          })
+        : { plan: plan(start.coordinate), alongMeters: 0 };
+
+  const planned = walk?.plan;
+  const route = planned?.route ?? null;
+  const direct = planned?.direct ?? null;
+  // The place is known before the walk is; the nearest amenity's only once it has been planned.
+  const destination = planned?.destination ?? findBuilding(placeId ?? '');
+  const room = planned?.room ?? null;
+  const staffOnly = planned?.staffOnly ?? false;
+
+  // What is left of the walk: the outdoor line and distances shrink as it is walked, the indoor leg doesn't.
+  const outdoorPlan = planned?.legs?.outdoor ?? null;
+  const legs: RouteLegs | null = planned?.legs
+    ? { ...planned.legs, outdoor: outdoorPlan && remainingLeg(outdoorPlan, walk!.alongMeters) }
+    : null;
+  const directions =
+    outdoorPlan && destination
+      ? remainingDirections(
+          routeDirections(outdoorPlan.path, {
+            pathNodes: outdoorPlan.pathNodes,
+            destinationName: legs?.entrance
+              ? `${destination.name} (${entranceSide(legs.entrance.coordinate, destination.coordinate)} entrance)`
+              : destination.name,
+            buildingName: (poiId) => findBuilding(poiId)?.name,
+          }),
+          outdoorPlan.path,
+          walk!.alongMeters
+        )
+      : [];
+
+  const walked = route ? [...(route.startEdgeId ? [route.startEdgeId] : []), ...route.edgeIds] : [];
   const crowds = {
     busy,
     /** Busy zones this route still walks through. */
-    through: route ? zonesOnRoute(route.edgeIds, busy, campusGraph) : [],
+    through: route ? zonesOnRoute(walked, busy, campusGraph) : [],
     /** Busy zones the direct walk crosses and this one goes around. */
     avoided:
-      edgeCost && route && direct
-        ? zonesOnRoute(direct.edgeIds, busy, campusGraph).filter(
-            (zone) => !zonesOnRoute(route.edgeIds, [zone], campusGraph).length
-          )
+      avoiding && route && direct
+        ? zonesOnRoute(direct.edgeIds, busy, campusGraph).filter((zone) => !zonesOnRoute(walked, [zone], campusGraph).length)
         : [],
     extraMeters: route && direct ? route.totalDistanceMeters - direct.totalDistanceMeters : 0,
   };
-  const legs = route && destination ? splitRoute(route, campusGraph, destination.id) : null;
-  // No public way in, but a staff-only hallway reaches it. ponytail: a second search, only on failure.
-  const staffOnly = ready && !staff && !route && !!room && !!routeTo(true);
 
-  return { startPoint, start, destination, room, route, legs, staffOnly, crowds, loading: !ready, graph: campusGraph, building };
+  return { startPoint, start, destination, room, route, legs, directions, staffOnly, crowds, loading: !ready, missing, graph: campusGraph, building };
 }

@@ -1,7 +1,7 @@
-import { shortestPath, type SearchOptions } from '@/routing/dijkstra';
+import { shortestPath, type SearchOptions, type SearchStart } from '@/routing/dijkstra';
 import { etaMinutes, type TravelMode } from '@/routing/eta';
 import { distanceMeters } from '@/routing/geo';
-import { snapToGraph, type WalkGraph } from '@/routing/graph';
+import { edgeShape, snapToGraph, snapToSidewalk, stepAt, type WalkGraph } from '@/routing/graph';
 import type { Coordinate, MapEdge, MapNode, Route } from '@/types/map';
 
 /** A Route plus the line to draw for it. */
@@ -18,6 +18,8 @@ export type RoutePlan = Route & {
    * indoors and on which floor; both ends of a staircase may share a coordinate but not a node.
    */
   pathNodes: (MapNode | undefined)[];
+  /** The sidewalk the walk starts partway along (`fromSidewalk`); not in `edgeIds`, which run node to node. */
+  startEdgeId?: string;
 };
 
 export type RouteOptions = SearchOptions & {
@@ -37,20 +39,46 @@ export type RouteOptions = SearchOptions & {
   toPoiId?: string;
   /** Start at this building's nearest door by path, when it has entrances on the map. */
   fromPoiId?: string;
+  /**
+   * Join the nearest sidewalk where you stand rather than at its nearest junction, for a start that
+   * is someone's own position. See snapToSidewalk.
+   */
+  fromSidewalk?: boolean;
 };
 
 /** An edge's shape, oriented so it runs away from `fromNodeId`. */
 function orientedShape(edge: MapEdge, fromNodeId: string, graph: WalkGraph): Coordinate[] {
-  const shape = edge.path ?? [
-    graph.nodeById.get(edge.fromNodeId)!.coordinate,
-    graph.nodeById.get(edge.toNodeId)!.coordinate,
-  ];
+  const shape = edgeShape(graph, edge);
   // Edges are stored one way round but walked in both, so reverse the shape when going against
   // the stored direction -- otherwise the drawn line doubles back on itself.
   return edge.fromNodeId === fromNodeId ? shape : [...shape].reverse();
 }
 
 const samePoint = (a: Coordinate, b: Coordinate) => a.lat === b.lat && a.lng === b.lng;
+
+/** A start partway along a sidewalk: what reaching each end costs, and the line drawn to get there. */
+function startOnSidewalk(graph: WalkGraph, from: Coordinate, options: SearchOptions, maxMeters?: number) {
+  const snap = snapToSidewalk(graph, from, maxMeters);
+  if (!snap) return null;
+  const { index } = graph;
+  const shape = edgeShape(graph, snap.edge);
+  const starts: SearchStart[] = [];
+  const lines = new Map<string, Coordinate[]>();
+  const toward = (fromId: string, toId: string, share: number, line: Coordinate[]) => {
+    // Only the ways this edge may be walked: a one-way or staff door keeps its rule.
+    for (let step = index.firstStep[index.numberOf.get(fromId)!]; step !== -1; step = index.nextStep[step]) {
+      if (index.stepEdge[step] !== snap.edge || index.nodes[index.stepTo[step]].id !== toId) continue;
+      if (index.stepStaff[step] === 1 && !options.allowRestricted) return;
+      const cost = options.edgeCost ? options.edgeCost(stepAt(index, step)) : index.stepCost[step];
+      starts.push({ nodeId: toId, meters: snap.edge.distanceMeters * share, cost: cost * share });
+      lines.set(toId, [snap.coordinate, ...line]);
+      return;
+    }
+  };
+  toward(snap.edge.fromNodeId, snap.edge.toNodeId, 1 - snap.fraction, shape.slice(snap.piece + 1));
+  toward(snap.edge.toNodeId, snap.edge.fromNodeId, snap.fraction, shape.slice(0, snap.piece + 1).reverse());
+  return { starts, lines, distanceMeters: snap.distanceMeters, edgeId: snap.edge.id };
+}
 
 /**
  * Plans a walk between two coordinates.
@@ -67,7 +95,7 @@ export function findRoute(
   to: Coordinate,
   options: RouteOptions = {}
 ): RoutePlan | null {
-  const { mode = 'walking', maxSnapMeters, toNodeId, toNodeIds, fromNodeId, toPoiId, fromPoiId, allowRestricted, edgeCost } = options;
+  const { mode = 'walking', maxSnapMeters, toNodeId, toNodeIds, fromNodeId, toPoiId, fromPoiId, fromSidewalk, allowRestricted, edgeCost } = options;
 
   const target = toNodeId ? graph.nodeById.get(toNodeId) : undefined;
   if (toNodeId && !target) return null;
@@ -79,9 +107,12 @@ export function findRoute(
   const toDoors = target ? undefined : (toNodeIds ?? doorsOf(toPoiId));
 
   // A building's doors are the ends themselves: no walk on or off the path to count.
+  const sidewalk = fromSidewalk && !fromDoors ? startOnSidewalk(graph, from, { allowRestricted, edgeCost }, maxSnapMeters) : null;
   const start = fromDoors
     ? { nodeId: fromDoors, distanceMeters: 0 }
-    : snapToGraph(graph, from, maxSnapMeters);
+    : sidewalk
+      ? { nodeId: sidewalk.starts, distanceMeters: sidewalk.distanceMeters }
+      : snapToGraph(graph, from, maxSnapMeters);
   const end = target
     ? { nodeId: target.id, distanceMeters: distanceMeters(to, target.coordinate) }
     : toDoors
@@ -107,6 +138,8 @@ export function findRoute(
     line.push(point);
     lineNodes.push(node);
   };
+
+  for (const point of sidewalk?.lines.get(path.nodeIds[0]) ?? []) append(point);
 
   for (let i = 0; i < path.edgeIds.length; i++) {
     const edge = graph.edgeById.get(path.edgeIds[i])!;
@@ -140,10 +173,6 @@ export function findRoute(
     etaMinutes: etaMinutes(totalDistanceMeters, mode),
     path: line,
     pathNodes: lineNodes,
+    ...(sidewalk && { startEdgeId: sidewalk.edgeId }),
   };
-}
-
-/** Straight-line distance, for ranking candidates before paying for a full route. */
-export function directDistanceMeters(from: Coordinate, to: Coordinate): number {
-  return distanceMeters(from, to);
 }
