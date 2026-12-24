@@ -19,7 +19,8 @@ export type MapTransform = { scale: number; translateX: number; translateY: numb
  */
 export type MapViewport = { pxPerUnit: number; centerX: number; centerY: number };
 
-const FIT_PADDING = 40;
+/** Room left around whatever the map opens on, in pixels. */
+export const FIT_PADDING = 40;
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);

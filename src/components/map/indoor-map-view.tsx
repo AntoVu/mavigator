@@ -8,7 +8,7 @@ import Svg, { Circle, Polygon } from 'react-native-svg';
 import { IndoorLayer } from '@/components/map/indoor-layer';
 import { fitViewBox, getContentBounds } from '@/components/map/map-viewport';
 import { projectCoordinate, projectPath, unprojectPoint } from '@/components/map/projection';
-import '@/components/map/quiet-svg-responder-warning';
+import '@/components/map/quiet-touch-warning';
 import { RouteOverlay } from '@/components/map/route-overlay';
 import { createTapGuard } from '@/components/map/tap-guard';
 import { usePanZoom } from '@/components/map/use-pan-zoom';

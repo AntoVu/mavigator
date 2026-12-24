@@ -23,18 +23,30 @@ const CHAR_WIDTH = 0.58;
 const LINE_HEIGHT = 1.2;
 const GAP_PX = 4;
 
+/** The order labels are placed in: a route's ends, then the most important. */
+export const byImportance = (candidates: LabelCandidate[]) =>
+  [...candidates].sort((a, b) => Number(!!b.force) - Number(!!a.force) || b.priority - a.priority);
+
+/** Half a label's width and height on screen, in pixels, with a little room around it. */
+export function labelSize(label: LabelCandidate) {
+  const longest = Math.max(...label.lines.map((line) => line.length));
+  return {
+    halfWidth: (longest * label.fontPx * CHAR_WIDTH + GAP_PX) / 2,
+    halfHeight: (label.lines.length * label.fontPx * LINE_HEIGHT + GAP_PX) / 2,
+  };
+}
+
 /**
  * The ids of the labels to draw. `unitPx` is screen pixels per viewBox unit (zoom).
  * ponytail: greedy O(n^2) over ~200 labels, a grid index if that count grows tenfold.
  */
 export function placeLabels(candidates: LabelCandidate[], unitPx: number): Set<string> {
-  const order = [...candidates].sort((a, b) => Number(!!b.force) - Number(!!a.force) || b.priority - a.priority);
   const placed: { left: number; right: number; top: number; bottom: number }[] = [];
   const shown = new Set<string>();
-  for (const label of order) {
-    const longest = Math.max(...label.lines.map((line) => line.length));
-    const halfWidth = (longest * label.fontPx * CHAR_WIDTH + GAP_PX) / 2 / unitPx;
-    const halfHeight = (label.lines.length * label.fontPx * LINE_HEIGHT + GAP_PX) / 2 / unitPx;
+  for (const label of byImportance(candidates)) {
+    const size = labelSize(label);
+    const halfWidth = size.halfWidth / unitPx;
+    const halfHeight = size.halfHeight / unitPx;
     const box = { left: label.x - halfWidth, right: label.x + halfWidth, top: label.y - halfHeight, bottom: label.y + halfHeight };
     const hits = placed.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top);
     if (hits && !label.force) continue;

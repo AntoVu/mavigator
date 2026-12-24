@@ -63,9 +63,14 @@ export default function TabLayout() {
     // The press ripple's shade (+html.tsx) follows the Settings theme too.
     document.documentElement.setAttribute('data-theme', colorScheme === 'dark' ? 'dark' : 'light');
   }, [colorScheme]);
-  // Web: the app is up, so the loading screen (+html.tsx) can go once its logo has played.
+  // Web: the app is up, so the loading screen can go, the chips over the map can show in their own theme,
+  // and a tap made while the page was still starting is carried out (+html.tsx).
   useEffect(() => {
-    if (hasHydrated) (globalThis as { __hideSplash?: () => void }).__hideSplash?.();
+    if (!hasHydrated || typeof document === 'undefined') return;
+    const page = globalThis as { __hideSplash?: () => void; __ready?: () => void };
+    document.documentElement.removeAttribute('data-waiting');
+    page.__hideSplash?.();
+    page.__ready?.();
   }, [hasHydrated]);
   // Mounted once here so permission is asked for a single time and every screen shares the fix.
   useDeviceLocation();

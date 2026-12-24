@@ -2,17 +2,16 @@ import { useIsFocused } from 'expo-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { useAnimatedReaction } from 'react-native-reanimated';
-import Svg, { Circle, G, Rect, Text as SvgText } from 'react-native-svg';
+import { useAnimatedReaction } from 'react-native-reanimated';
+import { Circle, G, Rect, Text as SvgText } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { BuildingFootprint } from '@/components/map/building-footprint';
 import { overlaySurface } from '@/components/map/map-legend';
 import { OVERLAY_EDGE } from '@/components/map/map-overlays';
-import { keepLabelSize, labelHalo } from '@/components/map/label-halo';
-import { placeLabels, wrapLabel, type LabelCandidate } from '@/components/map/label-placement';
-import { LOT_FONT_PX, LotFootprint } from '@/components/map/lot-footprint';
+import { placeLabels } from '@/components/map/label-placement';
 import { containerPointToViewBox, getCoverSize } from '@/components/map/map-geometry';
+import { labelCandidates } from '@/components/map/map-labels';
+import { MapCanvas, moveNames, settleOutlines, type MapLayerProps } from '@/components/map/map-layers';
 import {
   fitViewport,
   focusViewport,
@@ -21,62 +20,23 @@ import {
   transformFromViewport,
   viewportFromTransform,
 } from '@/components/map/map-viewport';
-import { PoiMarker } from '@/components/map/poi-marker';
-import '@/components/map/quiet-svg-responder-warning';
+import '@/components/map/quiet-touch-warning';
 import { projectCoordinate, projectPath, unprojectPoint } from '@/components/map/projection';
 import { RouteOverlay } from '@/components/map/route-overlay';
-import { streetLabels } from '@/components/map/street-labels';
-import { StreetLine } from '@/components/map/street-line';
 import { ThemedText } from '@/components/themed-text';
 import { UserLocationMarker } from '@/components/map/user-location-marker';
 import { createTapGuard } from '@/components/map/tap-guard';
 import { usePanZoom } from '@/components/map/use-pan-zoom';
 import { CAMPUS_CORE_POI_IDS, CAMPUS_VIEWBOX } from '@/constants/campus';
-import { isMotorcycleStall } from '@/constants/parking-permits';
 import { ROUTE_COLORS } from '@/constants/routing';
-import { CAMPUS_LOTS } from '@/data/campus-lots';
 import { CAMPUS_POIS } from '@/data/campus-pois';
-import { CAMPUS_STREETS } from '@/data/campus-streets';
 import { useHasHydrated } from '@/hooks/use-has-hydrated';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
 import { AMENITY_BADGE_COLOR, AMENITY_BADGE_TEXT } from '@/routing/amenities';
 import type { CampusLot, Coordinate, PointOfInterest } from '@/types/map';
 
-/** The main roads' names, faded: placed once, since the streets never change while the app runs. */
-const STREET_LABELS = streetLabels(CAMPUS_STREETS);
-
 const CAMPUS_CORE_POIS = CAMPUS_POIS.filter((poi) => CAMPUS_CORE_POI_IDS.includes(poi.id));
-
-// Label sizes on screen, in pixels: an abbreviation ("NH", "ΔΖ"), a full name, a street.
-const ABBREVIATION_PX = 13;
-const NAME_PX = 11.5;
-const STREET_PX = 10;
-/** Which labels win a collision first: teaching buildings, then offices and halls, and so on. */
-const CATEGORY_RANK: Record<PointOfInterest['category'], number> = {
-  academic: 6,
-  student: 5,
-  administration: 5,
-  residence: 4,
-  misc: 4,
-  greek: 3,
-  apartment: 3,
-  outdoor: 2,
-};
-
-/** A shape's bounding-box area in map units: within a rank, bigger places keep their labels. */
-function boxArea(rings: Coordinate[][]): number {
-  const points = rings.flatMap(projectPath);
-  if (points.length === 0) return 0;
-  const xs = points.map((p) => p.x);
-  const ys = points.map((p) => p.y);
-  return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
-}
-
-/** What each building shows: its abbreviation, else its name on up to two lines. */
-function poiLines(poi: PointOfInterest): string[] {
-  return poi.abbreviation && poi.footprints.length > 0 ? [poi.abbreviation] : wrapLabel(poi.name);
-}
 
 type CampusMapViewProps = {
   pois: PointOfInterest[];
@@ -122,6 +82,12 @@ type CampusMapViewProps = {
 // Coordinates stay real-world-shaped ({ lat, lng }) so a later engine swap doesn't mean
 // re-authoring the data. Shared by the Map and Parking tabs: extend the props rather than
 // copying this, so a fix lands in both.
+// What the website's map CSS and boot script find it by (map-style.ts, map-boot.ts), and its color, which
+// follows the theme in CSS so the pre-rendered page is right in dark mode too. Nothing on native.
+const WEB = Platform.OS === 'web';
+const MAP_FRAME = WEB ? ({ dataSet: { campus: 'frame' } } as object) : {};
+const MAP_COLOR = WEB ? 'var(--land)' : undefined;
+
 /** The last real size a campus map measured; see containerSize. */
 let lastContainerSize: { width: number; height: number } | null = null;
 
@@ -183,10 +149,14 @@ export function CampusMapView({
   // In state so one guard instance lives for the component's whole life.
   const [tapGuard] = useState(createTapGuard);
 
+  // Set below, once there is a frame to look in.
+  const settleNames = useRef((_x: number, _y: number, _scale: number) => {});
+
   // Runs on the JS thread when a pan/pinch ends: closes the tap guard's window
   // and remembers where the map ended up, so the other tab's map opens there.
   const handleGestureEnd = (endScale: number, endX: number, endY: number) => {
     tapGuard.gestureEnded();
+    settleNames.current(endX, endY, endScale);
     setZoomScale(endScale);
     mapViewportStore.set(
       viewportFromTransform(
@@ -292,24 +262,34 @@ export function CampusMapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFocused, hasLayout, containerWidth, containerHeight]);
 
-  // Web: between redraws (zoomScale changes when a gesture ends), labels are scaled by
-  // --label-k = drawn zoom / current zoom every frame, so they keep one size on screen mid-pinch
-  // without redrawing the map (keepLabelSize). Which labels show still updates on release.
-  const drawnZoom = useRef(zoomScale);
-  const setLabelScale = (current: number) => {
-    const element = wheelRef.current as unknown as HTMLElement | null;
-    element?.style.setProperty('--label-k', String(drawnZoom.current / current));
+  // Web: the names are a layer of their own beside the drawing (map-layers.web.tsx), moved with it every
+  // frame so they keep one size on screen mid-pinch without the map being redrawn. Which labels show, and
+  // the outlines' width, still update on release.
+  const placeNames = (x: number, y: number, currentScale: number, settle = false) => {
+    const frame = wheelRef.current as unknown as HTMLElement | null;
+    // Not from the guess before the first measure: the page's boot script already placed them.
+    if (Platform.OS !== 'web' || !frame || !hasLayout) return;
+    moveNames(frame, {
+      x: containerWidth / 2 + x,
+      y: containerHeight / 2 + y,
+      zoom: (baseWidth / CAMPUS_VIEWBOX.width) * currentScale,
+      width: containerWidth,
+      height: containerHeight,
+    }, settle);
   };
   useLayoutEffect(() => {
-    if (Platform.OS !== 'web') return;
-    drawnZoom.current = zoomScale;
-    setLabelScale(scale.get());
+    settleNames.current = (x, y, currentScale) => placeNames(x, y, currentScale, true);
+  });
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web' || !hasLayout) return;
+    settleOutlines(wheelRef.current as unknown as HTMLElement, unitPx);
+    placeNames(translateX.get(), translateY.get(), scale.get(), true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zoomScale]);
+  }, [unitPx, containerWidth, containerHeight, hasLayout]);
   useAnimatedReaction(
-    () => scale.get(),
-    (current, previous) => {
-      if (Platform.OS === 'web' && current !== previous) scheduleOnRN(setLabelScale, current);
+    () => ({ x: translateX.get(), y: translateY.get(), scale: scale.get() }),
+    (now) => {
+      if (Platform.OS === 'web') scheduleOnRN(placeNames, now.x, now.y, now.scale);
     }
   );
 
@@ -334,184 +314,88 @@ export function CampusMapView({
   const lotsFirst = !!getLotColor;
   const startId = routeEnds?.start;
   const destinationId = routeEnds?.destination;
-  const labelCandidates = useMemo((): LabelCandidate[] => {
-    const forced = (id: string) => id === startId || id === destinationId;
-    return [
-      ...pois.map((poi) => {
-        const { x, y } = projectCoordinate(poi.labelAt ?? poi.coordinate);
-        const lines = poiLines(poi);
-        return {
-          id: poi.id,
-          x,
-          y,
-          lines,
-          fontPx: lines.length === 1 && poi.abbreviation ? ABBREVIATION_PX : NAME_PX,
-          priority: (lotsFirst ? 0 : 10) + CATEGORY_RANK[poi.category] + Math.min(boxArea(poi.footprints), 1e6) / 1e6,
-          force: forced(poi.id),
-        };
-      }),
-      ...CAMPUS_LOTS.filter((lot) => !isMotorcycleStall(lot.id)).map((lot) => {
-        const { x, y } = projectCoordinate(lot.labelAt ?? lot.coordinate);
-        return {
-          id: lot.id,
-          x,
-          y,
-          lines: [lot.label],
-          fontPx: LOT_FONT_PX,
-          priority: (lotsFirst ? 10 : 0) + 1 + Math.min(boxArea(lot.footprints), 1e6) / 1e6,
-          force: forced(lot.id),
-        };
-      }),
-    ];
-  }, [pois, lotsFirst, startId, destinationId]);
-  const shownLabels = useMemo(() => placeLabels(labelCandidates, unitPx), [labelCandidates, unitPx]);
+  const candidates = useMemo(
+    () => labelCandidates(pois, lotsFirst, (id) => id === startId || id === destinationId),
+    [pois, lotsFirst, startId, destinationId]
+  );
+  const shownLabels = useMemo(() => placeLabels(candidates, unitPx), [candidates, unitPx]);
+  const layers: MapLayerProps = {
+    pois,
+    muted: mutedBuildings,
+    getLotColor,
+    isLotRestricted,
+    endColor,
+    unitPx,
+    shownLabels,
+    onPressPoi: poiPressHandler,
+    onPressLot: lotPressHandler,
+  };
+
+  // Above the labels, at each building's upper right, in the report marker's orange.
+  const badgeMarks = badges?.poiIds.map((poiId) => {
+    const poi = pois.find((candidate) => candidate.id === poiId);
+    if (!poi) return null;
+    const { x, y } = projectCoordinate(poi.labelAt ?? poi.coordinate);
+    return (
+      <G key={poiId} testID={`badge-${poiId}`}>
+        <Circle cx={x + 8} cy={y - 7} r={4.5} fill={AMENITY_BADGE_COLOR} stroke="#ffffff" strokeWidth={0.8} />
+        <SvgText
+          x={x + 8}
+          y={y - 7}
+          fontSize={badges.glyph.length > 1 ? 3.6 : 5}
+          fontWeight="700"
+          fill={AMENITY_BADGE_TEXT}
+          textAnchor="middle"
+          alignmentBaseline="central">
+          {badges.glyph}
+        </SvgText>
+      </G>
+    );
+  });
 
   return (
     <View
       ref={wheelRef}
       // The map's own color past its edge too, so zooming out doesn't show a frame around campus.
-      style={[styles.container, { backgroundColor: theme.backgroundElement }]}
+      style={[styles.container, { backgroundColor: MAP_COLOR ?? theme.backgroundElement }]}
+      {...MAP_FRAME}
       onLayout={(event) => setLayout(event.nativeEvent.layout.width, event.nativeEvent.layout.height)}>
       {/* The detector wraps a static full-size view, with the moving map
           inside it, so gesture coordinates (focalX/Y) are container-space
           rather than the transformed map's local space. */}
       <GestureDetector gesture={composedGesture}>
         <View style={styles.gestureSurface} collapsable={false}>
-        <Animated.View style={[styles.mapSurface, animatedStyle]}>
-          {/* Rendered at baseSize (cover-fit, aspect-correct) instead of
-              "100%"/slice: see getCoverSize()'s comment for why that's what
-              makes the cropped edges of the campus reachable by panning. */}
-          <Svg
-            // An <svg> may shrink in a flex box: a wide window squeezed its height, drawing the campus
-            // smaller than the gesture math assumes (pins landed toward the middle).
-            style={{ flexShrink: 0 }}
-            width={baseSize.width}
-            height={baseSize.height}
-            viewBox={`0 0 ${CAMPUS_VIEWBOX.width} ${CAMPUS_VIEWBOX.height}`}>
-            <Rect
-              x={0}
-              y={0}
-              width={CAMPUS_VIEWBOX.width}
-              height={CAMPUS_VIEWBOX.height}
-              fill={theme.backgroundElement}
-            />
-            {/* Layer order matters: streets, then lots, then building shapes,
-                then POI dots/labels on top so text stays legible. */}
-            {CAMPUS_STREETS.map((street) => (
-              <StreetLine key={street.id} points={projectPath(street.path)} />
-            ))}
-            {CAMPUS_LOTS.map((lot) => (
-              <LotFootprint
-                key={lot.id}
-                label={lot.label}
-                outlines={lot.footprints.map(projectPath)}
-                center={projectCoordinate(lot.labelAt ?? lot.coordinate)}
-                color={getLotColor?.(lot)}
-                restricted={isLotRestricted?.(lot)}
-                highlightColor={endColor(lot.id)}
-                dot={isMotorcycleStall(lot.id)}
-                unitPx={unitPx}
-                showLabel={shownLabels.has(lot.id)}
-                onPress={lotPressHandler ? () => lotPressHandler(lot) : undefined}
-              />
-            ))}
-            {/* A building drawn as several outlines is still one POI: every outline opens it. */}
-            {pois.flatMap((poi) =>
-              poi.footprints.map((outline, index) => (
-                <BuildingFootprint
-                  key={`${poi.id}-footprint-${index}`}
-                  poi={poi}
-                  points={projectPath(outline)}
-                  onPress={poiPressHandler}
-                  muted={mutedBuildings}
-                  highlightColor={endColor(poi.id)}
-                  unitPx={unitPx}
-                />
-              ))
-            )}
-            {/* Above the shapes (a lot can cover its street), below everything that matters more. */}
-            {STREET_LABELS.map((label) => (
-              <G key={label.key} {...keepLabelSize(label.x, label.y)}>
-                <SvgText
-                  x={label.x}
-                  y={label.y}
-                  transform={`rotate(${label.angle} ${label.x} ${label.y})`}
-                  fontSize={STREET_PX / unitPx}
-                  fontWeight="500"
-                  fill={theme.textSecondary}
-                  textAnchor="middle"
-                  alignmentBaseline="central"
-                  {...labelHalo(theme.backgroundElement, 3 / unitPx)}>
-                  {label.text}
-                </SvgText>
-              </G>
-            ))}
-            {/* Above the shapes so the route is never hidden by a building, but below the
-                POI labels so the names stay readable. */}
-            {crowdZones?.map(({ bounds }) => {
-              const nw = projectCoordinate({ lat: bounds.north, lng: bounds.west });
-              const se = projectCoordinate({ lat: bounds.south, lng: bounds.east });
-              return (
-                <Rect
-                  key={`${bounds.north},${bounds.west}`}
-                  x={nw.x}
-                  y={nw.y}
-                  width={se.x - nw.x}
-                  height={se.y - nw.y}
-                  fill={ROUTE_COLORS.crowd}
-                  fillOpacity={0.25}
-                  stroke={ROUTE_COLORS.crowd}
-                  strokeWidth={1.5}
-                />
-              );
-            })}
-            {route ? <RouteOverlay points={projectPath(route)} /> : null}
-            {userLocation
-              ? (() => {
-                  const { x, y } = projectCoordinate(userLocation.coordinate);
-                  return <UserLocationMarker x={x} y={y} pinned={userLocation.pinned} />;
-                })()
-              : null}
-            {pois.map((poi) => {
-              const { x, y } = projectCoordinate(poi.labelAt ?? poi.coordinate);
-              return (
-                <PoiMarker
-                  key={poi.id}
-                  poi={poi}
-                  x={x}
-                  y={y}
-                  onPress={poiPressHandler}
-                  muted={mutedBuildings && !endColor(poi.id)}
-                  showDot={poi.footprints.length === 0}
-                  unitPx={unitPx}
-                  lines={shownLabels.has(poi.id) ? poiLines(poi) : undefined}
-                  fontPx={poiLines(poi).length === 1 && poi.abbreviation ? ABBREVIATION_PX : NAME_PX}
-                />
-              );
-            })}
-            {/* Above the labels, at each building's upper right, in the report marker's orange. */}
-            {badges?.poiIds.map((poiId) => {
-              const poi = pois.find((candidate) => candidate.id === poiId);
-              if (!poi) return null;
-              const { x, y } = projectCoordinate(poi.labelAt ?? poi.coordinate);
-              return (
-                <G key={poiId} testID={`badge-${poiId}`}>
-                  <Circle cx={x + 8} cy={y - 7} r={4.5} fill={AMENITY_BADGE_COLOR} stroke="#ffffff" strokeWidth={0.8} />
-                  <SvgText
-                    x={x + 8}
-                    y={y - 7}
-                    fontSize={badges.glyph.length > 1 ? 3.6 : 5}
-                    fontWeight="700"
-                    fill={AMENITY_BADGE_TEXT}
-                    textAnchor="middle"
-                    alignmentBaseline="central">
-                    {badges.glyph}
-                  </SvgText>
-                </G>
-              );
-            })}
-          </Svg>
-        </Animated.View>
+          {/* The route is above the shapes, never hidden by a building, but below the names. */}
+          <MapCanvas size={baseSize} animatedStyle={animatedStyle} layers={layers} badges={badges ? badgeMarks : undefined}>
+            {crowdZones?.length || route || userLocation ? (
+              <>
+                {crowdZones?.map(({ bounds }) => {
+                  const nw = projectCoordinate({ lat: bounds.north, lng: bounds.west });
+                  const se = projectCoordinate({ lat: bounds.south, lng: bounds.east });
+                  return (
+                    <Rect
+                      key={`${bounds.north},${bounds.west}`}
+                      x={nw.x}
+                      y={nw.y}
+                      width={se.x - nw.x}
+                      height={se.y - nw.y}
+                      fill={ROUTE_COLORS.crowd}
+                      fillOpacity={0.25}
+                      stroke={ROUTE_COLORS.crowd}
+                      strokeWidth={1.5}
+                    />
+                  );
+                })}
+                {route ? <RouteOverlay points={projectPath(route)} /> : null}
+                {userLocation
+                  ? (() => {
+                      const { x, y } = projectCoordinate(userLocation.coordinate);
+                      return <UserLocationMarker x={x} y={y} pinned={userLocation.pinned} />;
+                    })()
+                  : null}
+              </>
+            ) : null}
+          </MapCanvas>
         </View>
       </GestureDetector>
       {/* A mouse has no pinch: zoom buttons at the lower right on a wide window (the panels are on the left). */}
@@ -556,9 +440,4 @@ const styles = StyleSheet.create({
   },
   zoomButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   zoomGlyph: { fontSize: 22, lineHeight: 26 },
-  mapSurface: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });
