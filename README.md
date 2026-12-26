@@ -24,7 +24,7 @@ The code still builds for iOS and Android, but those builds are no longer tested
 | Screen | State |
 | --- | --- |
 | **Map** | The whole campus and nearby apartments, from OpenStreetMap: 92 buildings, 12 athletic fields and outdoor spaces, 61 parking lots, streets and every walkway. Pan and pinch-zoom; a quick swipe keeps gliding. Tap a building for its name, category, abbreviation and other names. **Search** finds a building by name, code or other name, or a room like "NH 340", glides there and opens its card. Search for the **nearest restroom** (any, men's, women's or all-gender), **vending machine** or other item and get a route to it. The 50 buildings with an indoor map have an **Inside** view in that popup: switch floors, tap a room, and **Go to Room ___**. Long-press to drop a pin. The red **Report** button on a building's card sends a wrong or missing room or route to the team, no account needed. |
-| **Routes** | One route screen for every destination, whether a class, a building or a room. Pick a starting point (your location, a dropped pin, your Home, or any building, residence hall, apartment or parking lot, with a search), choose **Walk** or **Bike**, and get the distance, the time and turn-by-turn directions. The start building lights up green and the destination is marked with a red pin. **Avoid crowds** steers around the busy walkways west of the Central Library and south of the University Center on weekdays from 11 AM to 3 PM (less strongly on Fridays), shown as amber boxes, and says how much longer the detour is. |
+| **Routes** | One route screen for every destination, whether a class, a building or a room. A route starts from where you are standing when GPS puts you on campus; otherwise it asks, and you can always pick another starting point (your location, a dropped pin, your Home, or any building, residence hall, apartment or parking lot, with a search), choose **Walk** or **Bike**, and get the distance, the time and turn-by-turn directions. As you walk, the steps and the time count down along the same route; it is worked out again only if you leave it. The start building lights up green and the destination is marked with a red pin. **Avoid crowds** steers around the busy walkways west of the Central Library and south of the University Center on weekdays from 11 AM to 3 PM (less strongly on Fridays), shown as amber boxes, and says how much longer the detour is. |
 | **Indoor navigation** | **Go inside** on a route opens the building's floor plan with the walk to the room, floor by floor: stairs and elevators, "Room 228 is on your left", and tap a step to see its floor. Routes stay in hallways and go through a room only when that is the only way in, such as an inner office. 50 buildings are mapped; each one's map downloads only when a route or popup needs it, so the site opens as fast as before. |
 | **Schedule** | Classes have days of the week. A Su–Sa row shows one day's classes and opens on today. On today's list, cards show a green check when done, "In progress" with a green glow, and the next class with a yellow glow. Add a class with "+ Add class": the form needs at least one day and asks before adding a class that overlaps another, or a room that isn't on the building's indoor map. Remove classes with **Edit**. Tap a class for its route. New users start with an empty schedule. **Import MyMav Schedule** (Settings > Your Profile > Schedule): in MyMav, open Manage Classes > View My Classes, switch to **By Date**, select everything and copy it, then paste it, check the preview and add the classes. |
 | **Parking** | The same map, with each lot colored for your parking pass at the current time: red where you may not park (other commuter zones open at 1 PM and the other upgrade lot at 12 PM, and the drawer says when), otherwise blue, green or yellow for how crowded it usually is (plenty of space, some space, likely full). There are seventeen passes, grouped by type: commuter, upgrade, reduced rate and remote, resident, short-term and visitor, Faculty/Staff, and Motorcycle. A drawer recommends the three best lots for your next class today, ranked by the walk plus the time to find a space, and warns when they're likely full; tapping one draws the walk. Tap a lot to see whether your pass may park there, or tap a building to park for it instead of your next class. |
@@ -48,17 +48,18 @@ Open `http://localhost:8081/map`. In desktop Chrome, open the developer tools (F
 
 **On your phone before deploying:** run `npx expo start --web --tunnel` and open the link it prints. Over your home Wi-Fi without the tunnel the page loads, but GPS won't, because it isn't HTTPS. You may need `npx expo login` first.
 
-**Deploying:** every push to `main` runs `.github/workflows/deploy-web.yml`. It type-checks, runs the tests, builds the site with `npx expo export --platform web`, and publishes it to GitHub Pages.
+**Deploying:** every push to `main` runs `.github/workflows/deploy-web.yml`. It type-checks, runs the tests and builds the site with `npx expo export --platform web`, all three at once (`tools/deploy.sh`), and publishes it to GitHub Pages. Installed packages and what Metro, Jest and TypeScript worked out are kept between runs, so a push redoes only what it changed. To build from nothing, run the workflow by hand with **Ignore the saved caches** ticked.
 
 ## Run the tests
 
 ```bash
-npm test           # Jest: 47 test files, 771 tests
+npm test           # Jest: 54 test files, 835 tests
 npx tsc --noEmit   # type check
 npx expo lint      # eslint
+npm run verify     # what a deploy checks: types, tests and the build, side by side
 ```
 
-All three should report no problems before a merge. Unit tests sit next to the code they test, in a `__tests__` folder.
+All three should report no problems before a merge. Unit tests sit next to the code they test, in a `__tests__` folder. A `.test.ts` file runs in plain Node; name it `.test.tsx` when it needs React Native, which takes longer to start.
 
 | Area | What the tests check |
 | --- | --- |
@@ -98,8 +99,10 @@ All three should report no problems before a merge. Unit tests sit next to the c
 | `src/routing/` | The navigation engine: geometry, the walkway graph, Dijkstra, ETAs, directions, floors, starting points and parking recommendations. |
 | `src/data/` | Campus and indoor map data. Mostly generated; see below. |
 | `src/context/`, `src/state/` | The schedule, and the shared settings with browser saving. |
+| `src/web/` | Small website versions of Reanimated, Gesture Handler, Worklets and react-native-svg, holding only what the app uses. `metro.config.js` puts them in the libraries' place on the web. **Using something new from one of those libraries means adding it here too.** |
 | `src/constants/` | Colors, theme, campus bounds, building categories and parking permit rules. |
 | `tools/osm/`, `tools/indoor/` | Import scripts that generate `src/data/` from OpenStreetMap and the indoor tracing. |
+| `tools/pack/` | Packs the map data into the build, about seven times smaller, and fails the build if a single value would change. The `.ts` files in `src/data/` stay the source. |
 | `public/` | Website files: the web app manifest and icons. |
 | `developer_documents/` | Inception and iteration documents. |
 
