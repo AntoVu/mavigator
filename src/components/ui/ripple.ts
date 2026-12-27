@@ -15,3 +15,11 @@ export const HOVER_TEXT = { dataSet: { hover: 'text' } } as object;
 /** A grab area inside a larger surface (a drawer's summary): its handle (GRAB_HANDLE) darkens on hover. */
 export const HOVER_GRAB = { dataSet: { hover: 'grab' } } as object;
 export const GRAB_HANDLE = { dataSet: { grabHandle: 'on' } } as object;
+
+/**
+ * Eases a control's own change of state (a switch's knob, a segment's thumb) on the website, where CSS runs it
+ * off the main thread; native changes at once. Reduced motion turns it off (+html.tsx).
+ */
+export const EASE_CHANGE = { dataSet: { ease: 'on' } } as object;
+/** A pill with a text field in it: the pill shows the focus ring, not the field. */
+export const FIELD_PILL = { dataSet: { field: 'on' } } as object;

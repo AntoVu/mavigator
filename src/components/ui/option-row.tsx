@@ -1,87 +1,80 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Icon, type IconName } from '@/components/ui/icon';
+import { EASE_CHANGE, HOVER_FILL } from '@/components/ui/ripple';
 import { withOpacity } from '@/constants/schedule';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { HOVER_FILL } from '@/components/ui/ripple';
 
 type OptionRowProps = {
   label: string;
-  /** Second line under the label, e.g. "Example: 2:30 PM". */
+  /** Second line under the label, e.g. "Follow the device's light or dark mode". */
   description?: string;
   selected: boolean;
   onPress: () => void;
   /** 'checkbox' for a single on/off row; radio (pick one of a list) by default. */
   role?: 'radio' | 'checkbox';
+  icon?: IconName;
 };
 
-// One pick-one-of-many row, with a radio dot (or a switch, for a single on/off row). Shared by
-// every settings list (Theme, Time Standard, Measurement Units, Parking Permit) and the Parking
-// tab's permit sheet, so they all look and behave the same.
-export function OptionRow({ label, description, selected, onPress, role = 'radio' }: OptionRowProps) {
+/**
+ * One pick-one-of-many row, checked when it is the choice (or a switch, for a single on/off row). Goes in a
+ * ListGroup. Shared by Settings, the parking passes, the start picker and the building picker.
+ */
+export function OptionRow({ label, description, selected, onPress, role = 'radio', icon }: OptionRowProps) {
   const theme = useTheme();
   return (
     <Pressable
       {...HOVER_FILL}
-      accessibilityRole={role}
-      aria-checked={role === 'checkbox' ? selected : undefined}
-      aria-selected={role === 'radio' ? selected : undefined}
+      accessibilityRole={role === 'checkbox' ? 'switch' : 'radio'}
+      aria-checked={selected}
       accessibilityLabel={label}
+      accessibilityHint={description}
       onPress={onPress}
-      style={styles.pressable}>
-      <ThemedView
-        type="backgroundElement"
-        style={[styles.option, { borderColor: selected && role === 'radio' ? theme.primary : 'transparent' }]}>
-        <View style={styles.row}>
-          <View style={styles.labels}>
-            <ThemedText style={styles.label}>{label}</ThemedText>
-            {description ? (
-              <ThemedText type="small" themeColor="textSecondary">
-                {description}
-              </ThemedText>
-            ) : null}
-          </View>
-          {role === 'checkbox' ? (
-            <View
-              testID="option-switch"
-              style={[styles.track, { backgroundColor: selected ? theme.primary : withOpacity(theme.textSecondary, 0.35) }]}>
-              <View style={[styles.knob, selected && styles.knobOn, { backgroundColor: selected ? theme.onPrimary : theme.background }]} />
-            </View>
-          ) : (
-            <View testID="option-radio" style={[styles.radio, { borderColor: selected ? theme.primary : theme.textSecondary }]}>
-              {selected ? <View style={[styles.radioDot, { backgroundColor: theme.primary }]} /> : null}
-            </View>
-          )}
+      style={styles.row}>
+      {icon ? <Icon name={icon} color={theme.textSecondary} size={20} /> : null}
+      <View style={styles.labels}>
+        <ThemedText type="label" themeColor={selected && role === 'radio' ? 'primary' : 'text'}>
+          {label}
+        </ThemedText>
+        {description ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {description}
+          </ThemedText>
+        ) : null}
+      </View>
+      {role === 'checkbox' ? (
+        <View
+          {...EASE_CHANGE}
+          testID="option-switch"
+          style={[styles.track, { backgroundColor: selected ? theme.primary : withOpacity(theme.textSecondary, 0.35) }]}>
+          <View
+            {...EASE_CHANGE}
+            style={[styles.knob, { backgroundColor: selected ? theme.onPrimary : '#ffffff', transform: [{ translateX: selected ? 20 : 0 }] }]}
+          />
         </View>
-      </ThemedView>
+      ) : (
+        // The check's room is kept when it is off, so the words never move.
+        <View testID="option-radio" style={styles.check}>
+          {selected ? <Icon name="check" color={theme.primary} size={22} /> : null}
+        </View>
+      )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  // The rounding is repeated here so the hover shade has the same corners.
-  pressable: { borderRadius: 12, marginBottom: Spacing.two },
-  option: {
-    paddingVertical: Spacing.three,
-    paddingHorizontal: Spacing.three,
-    borderRadius: 12,
-    borderWidth: 1.5,
-  },
   row: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: Spacing.three,
+    gap: Spacing.three - 4,
+    minHeight: 52,
+    paddingVertical: Spacing.two + 2,
+    paddingHorizontal: Spacing.three,
   },
-  labels: {
-    flex: 1,
-  },
-  label: { fontWeight: 500 },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  radioDot: { width: 10, height: 10, borderRadius: 5 },
-  track: { width: 44, height: 26, borderRadius: 13, padding: 3, justifyContent: 'center' },
-  knob: { width: 20, height: 20, borderRadius: 10 },
-  knobOn: { alignSelf: 'flex-end' },
+  labels: { flex: 1 },
+  check: { width: 22, height: 22 },
+  track: { width: 50, height: 30, borderRadius: 15, padding: 2, justifyContent: 'center' },
+  knob: { width: 26, height: 26, borderRadius: 13, boxShadow: '0 1px 3px rgba(0, 0, 0, 0.2)' },
 });

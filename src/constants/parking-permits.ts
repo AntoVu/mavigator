@@ -340,13 +340,13 @@ export function formatHour(hour: number): string {
 
 /** One line for a lot's card: may this pass park here now, and if not, from when. */
 export function lotStatus(permit: ParkingPermit | null, lotId: string, now: Date = new Date()): string {
-  if (!permit) return 'Choose your pass to see if you can park here.';
-  if (!hasParkingRule(lotId)) return 'None of the passes we know of can park here.';
+  if (!permit) return 'Choose your permit to see if you can park here.';
+  if (!hasParkingRule(lotId)) return 'None of the permits we know of can park here.';
   const permission = getParkingPermission(permit, lotId, now);
-  if (permission === 'allowed') return 'Your pass can park here now.';
+  if (permission === 'allowed') return 'Your permit lets you park here now.';
   if (permission === 'timeRestricted') {
-    return `Your pass can park here from ${formatHour(opensLaterAt(permit, LOT_KINDS[lotId]) ?? 0)}.`;
+    return `Your permit lets you park here from ${formatHour(opensLaterAt(permit, LOT_KINDS[lotId]) ?? 0)}.`;
   }
-  if (closedAfterHours(LOT_KINDS[lotId])) return "Your pass can't park here.";
-  return `Not with your pass until ${formatHour(afterHoursStart(permit))}.`;
+  if (closedAfterHours(LOT_KINDS[lotId])) return "Your permit doesn't cover this lot.";
+  return `Not with your permit until ${formatHour(afterHoursStart(permit))}.`;
 }

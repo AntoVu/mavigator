@@ -97,7 +97,7 @@ export type StartPointOption = {
 export function startPointOptions(
   pois: PointOfInterest[],
   lots: CampusLot[],
-  /** The saved home (Settings > On-Campus Residence), listed right after Current Location. */
+  /** The saved home (Settings > On-campus residence), listed right after Current Location. */
   homeId?: string | null
 ): StartPointOption[] {
   const byLabel = (a: StartPointOption, b: StartPointOption) => a.label.localeCompare(b.label);

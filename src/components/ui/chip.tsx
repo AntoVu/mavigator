@@ -1,13 +1,13 @@
 import { Pressable, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { HOVER_FILL } from '@/components/ui/ripple';
 
 /**
- * A small outlined pill button, filled in the primary color when selected: days, report kinds, Avoid crowds, Go around/Keep,
- * Settings > Developer. Same look as the building card's buttons.
+ * A small outlined pill, filled in the primary color when selected: report kinds, Avoid crowds, Go around/Keep,
+ * Settings > Developer. Drawn 36 tall; answers a finger over 44.
  */
 export function Chip({
   label,
@@ -31,6 +31,7 @@ export function Chip({
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
+      hitSlop={{ top: 4, bottom: 4 }}
       style={[
         styles.chip,
         selected ? { borderColor: theme.primary, backgroundColor: theme.primary } : { borderColor: theme.border },
@@ -44,6 +45,6 @@ export function Chip({
 }
 
 const styles = StyleSheet.create({
-  chip: { borderWidth: 1.5, paddingHorizontal: Spacing.two + 4, paddingVertical: Spacing.one + 2, borderRadius: 999 },
+  chip: { borderWidth: 1, minHeight: 36, justifyContent: 'center', paddingHorizontal: Spacing.three - 2, borderRadius: Radius.pill },
   dimmed: { opacity: 0.5 },
 });

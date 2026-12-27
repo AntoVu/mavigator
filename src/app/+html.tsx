@@ -105,10 +105,22 @@ html, body {
 /* react-native-web gives text fields the system font; they take the app's (ThemedText has it). */
 input, textarea { font-family: var(--font-display) !important; }
 input:focus, textarea:focus { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
+/* A field inside a pill (search): the pill gets the ring, not the box inside it. */
+[data-field] input:focus { box-shadow: none; }
+[data-field]:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
 :root { --focus: ${Colors.light.primary}; }
 :root[data-theme='dark'] { --focus: ${Colors.dark.primary}; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) { --focus: ${Colors.dark.primary}; } }
-[tabindex]:focus:not(:focus-visible) { outline: none; }
+[tabindex]:focus:not(:focus-visible), [tabindex='-1']:focus { outline: none; }
+/* For keyboards: one ring everywhere, in the app's color, drawn inside so a card's rounded edge can't cut it off. */
+[tabindex]:not([tabindex='-1']):focus-visible, a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* Buttons and rows aren't text: a long press or a double-click shouldn't select their words. */
+button, [role='button'], [role='tab'], [role='radio'], [role='switch'], [role='checkbox'] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+body { text-wrap: pretty; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+/* A mouse gets a thin scrollbar in the app's grays, not the system's wide one over a panel. */
+@media (hover: hover) and (pointer: fine) { * { scrollbar-width: thin; scrollbar-color: rgba(128, 134, 145, 0.45) transparent; } }
+/* A switch's knob or a segment's thumb moving to its new place (ripple.ts, EASE_CHANGE). */
+[data-ease] { transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.25, 1), background-color 0.15s ease-out; }
 @supports (height: 100dvh) {
   html, body, #root { height: var(--app-height, 100dvh); }
 }
@@ -162,6 +174,7 @@ body::before {
 [data-ripple]:not([aria-disabled='true']):active::after { background: var(--press); opacity: 1; transition: none; }
 @media (prefers-reduced-motion: reduce) {
   [data-ripple], [data-ripple]:active { transform: none; transition: none; }
+  [data-ease] { transition: none; }
 }`;
 
 /*
