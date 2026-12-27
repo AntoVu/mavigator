@@ -16,19 +16,27 @@ import {
   fitViewport,
   focusViewport,
   getContentBounds,
+  fitInView,
   mapViewportStore,
+  pannedBy,
+  revealed,
   transformFromViewport,
   viewportFromTransform,
+  type MapInsets,
+  type MapTransform,
 } from '@/components/map/map-viewport';
 import '@/components/map/quiet-touch-warning';
 import { projectCoordinate, projectPath, unprojectPoint } from '@/components/map/projection';
 import { RouteOverlay } from '@/components/map/route-overlay';
-import { ThemedText } from '@/components/themed-text';
+import { Icon } from '@/components/ui/icon';
+import { HOVER_FILL } from '@/components/ui/ripple';
+import { LocateButton } from '@/components/map/locate-button';
+import { mapCommands } from '@/components/map/map-commands';
 import { UserLocationMarker } from '@/components/map/user-location-marker';
 import { createTapGuard } from '@/components/map/tap-guard';
 import { usePanZoom } from '@/components/map/use-pan-zoom';
 import { CAMPUS_CORE_POI_IDS, CAMPUS_VIEWBOX } from '@/constants/campus';
-import { ROUTE_COLORS } from '@/constants/routing';
+import { ROUTE_COLORS, ROUTE_SIZES_PX } from '@/constants/routing';
 import { CAMPUS_POIS } from '@/data/campus-pois';
 import { useHasHydrated } from '@/hooks/use-has-hydrated';
 import { useTheme } from '@/hooks/use-theme';
@@ -76,7 +84,19 @@ type CampusMapViewProps = {
   /** A building to glide to (the Map tab's search); `onFlyEnd` runs when it gets there. */
   flyTo?: PointOfInterest | null;
   onFlyEnd?: () => void;
+  /** A building whose card is open: the map moves just enough to keep it out from under the card. */
+  revealPoi?: PointOfInterest | null;
+  /** A tap on the map away from any building or lot. */
+  onPressLand?: () => void;
+  /** What covers the map's edges, so a route, a searched building or the open card's building lands in the clear. */
+  insets?: MapInsets;
 };
+
+const NO_INSETS: MapInsets = { top: 0, left: 0, bottom: 0 };
+/** Room around a route, for its end markers and the names beside it. */
+const ROUTE_PADDING = 44;
+/** How close "show my location" comes: a few buildings around you. */
+const LOCATE_SCALE = 2.5;
 
 // A hand-authored SVG campus map rather than a native map SDK: no API key, works in Expo Go.
 // Coordinates stay real-world-shaped ({ lat, lng }) so a later engine swap doesn't mean
@@ -105,6 +125,9 @@ export function CampusMapView({
   crowdZones,
   flyTo,
   onFlyEnd,
+  revealPoi,
+  onPressLand,
+  insets = NO_INSETS,
   badges,
 }: CampusMapViewProps) {
   const theme = useTheme();
@@ -180,6 +203,9 @@ export function CampusMapView({
 };
   // Without a select handler, buildings aren't interactive at all.
   const poiPressHandler = onSelectPoi ? handlePoiPress : undefined;
+  const landPressHandler = onPressLand && (() => {
+    if (!tapGuard.shouldSuppressPress()) onPressLand();
+  });
   const lotPressHandler = onSelectLot ? handleLotPress : undefined;
 
   const { panGesture, pinchGesture, animatedStyle, applyTransform, animateTransform, wheelRef, zoomBy, scale, translateX, translateY } =
@@ -293,21 +319,69 @@ export function CampusMapView({
     }
   );
 
+  const glideTo = (target: MapTransform, onDone?: () => void) => {
+    mapViewportStore.set(viewportFromTransform(target, { width: containerWidth, height: containerHeight }));
+    animateTransform(target, () => {
+      setZoomScale(target.scale);
+      onDone?.();
+    });
+  };
+
   // Glide to a searched building. The destination is saved before the glide starts, so if the
   // view resizes on the way (iOS closing the keyboard) the effect above lands there too, and the
   // other tab's map opens there.
   useEffect(() => {
     if (!flyTo || !isFocused || !hasLayout) return;
     const container = { width: containerWidth, height: containerHeight };
-    const target = transformFromViewport(focusViewport(flyTo, mapViewportStore.get(), container), container);
-    mapViewportStore.set(viewportFromTransform(target, container));
-    animateTransform(target, () => {
-      setZoomScale(target.scale);
-      onFlyEnd?.();
-    });
+    glideTo(
+      pannedBy(
+        transformFromViewport(focusViewport(flyTo, mapViewportStore.get(), container), container),
+        insets.left / 2,
+        (insets.top - insets.bottom) / 2,
+        container
+      ),
+      onFlyEnd
+    );
     // Only a new building starts a glide; the rest are read as they are then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [flyTo]);
+
+  useEffect(() => {
+    if (!revealPoi || !isFocused || !hasLayout) return;
+    const now = { scale: scale.get(), translateX: translateX.get(), translateY: translateY.get() };
+    const target = revealed(getContentBounds([revealPoi], []), now, { width: containerWidth, height: containerHeight }, insets);
+    if (target.translateX !== now.translateX || target.translateY !== now.translateY) glideTo(target);
+    // Only another building moves the map; opening its floor plan doesn't.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealPoi]);
+
+  // A new route is shown whole, once: from then on the map stays where it was put, even as the walk goes on.
+  const routeKey = route && route.length > 1 ? `${routeEnds?.start ?? 'here'}>${routeEnds?.destination ?? ''}` : null;
+  useEffect(() => {
+    if (!routeKey || !route || !isFocused || !hasLayout) return;
+    const points = projectPath(route);
+    const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
+    const bounds = { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+    glideTo(fitInView(bounds, { width: containerWidth, height: containerHeight }, insets, ROUTE_PADDING));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeKey, hasLayout]);
+
+  // The "show my location" button, wherever a screen puts it, moves the map in view.
+  useEffect(() => {
+    if (!isFocused || !hasLayout) return;
+    mapCommands.centerOn = (coordinate) => {
+      const { x, y } = projectCoordinate(coordinate);
+      const container = { width: containerWidth, height: containerHeight };
+      const at = { minX: x, maxX: x, minY: y, maxY: y };
+      const near = fitInView(at, container, insets, 0, LOCATE_SCALE);
+      // Never zooms out from a closer look.
+      const closer = scale.get() > near.scale;
+      glideTo(closer ? revealed(at, { ...near, scale: scale.get() }, container, insets, Math.min(containerWidth, containerHeight) / 2) : near);
+    };
+    return () => {
+      mapCommands.centerOn = undefined;
+    };
+  });
 
   // Every building and lot name that could be drawn; a route's ends always are. On the Parking tab
   // (lots colored) lot names outrank buildings.
@@ -329,6 +403,7 @@ export function CampusMapView({
     shownLabels,
     onPressPoi: poiPressHandler,
     onPressLot: lotPressHandler,
+    onPressLand: landPressHandler,
   };
 
   // Above the labels, at each building's upper right, in the report marker's orange.
@@ -386,11 +461,16 @@ export function CampusMapView({
                     />
                   );
                 })}
-                {route ? <RouteOverlay points={projectPath(route)} /> : null}
+                {route ? <RouteOverlay
+                    points={projectPath(route)}
+                    sizes={{ line: ROUTE_SIZES_PX.line / unitPx, casing: ROUTE_SIZES_PX.casing / unitPx, marker: ROUTE_SIZES_PX.marker / unitPx }}
+                    // Where you are has its own dot.
+                    showStart={!!routeEnds?.start}
+                  /> : null}
                 {userLocation
                   ? (() => {
                       const { x, y } = projectCoordinate(userLocation.coordinate);
-                      return <UserLocationMarker x={x} y={y} pinned={userLocation.pinned} />;
+                      return <UserLocationMarker x={x} y={y} pinned={userLocation.pinned} unitPx={unitPx} />;
                     })()
                   : null}
               </>
@@ -400,23 +480,25 @@ export function CampusMapView({
       </GestureDetector>
       {/* A mouse has no pinch: zoom buttons at the lower right on a wide window (the panels are on the left). */}
       {wide ? (
-        <View style={[styles.zoom, overlaySurface(theme)]}>
-          {([['Zoom in', '+', ZOOM_STEP], ['Zoom out', '−', 1 / ZOOM_STEP]] as const).map(([label, glyph, factor]) => (
-            <Pressable
-              key={label}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              onPress={() => zoomBy(factor)}
-              style={({ hovered }: { hovered?: boolean }) => [
-                styles.zoomButton,
-                hovered && { backgroundColor: theme.backgroundSelected },
-              ]}>
-              <ThemedText style={styles.zoomGlyph}>{glyph}</ThemedText>
-            </Pressable>
-          ))}
+        <View pointerEvents="box-none" style={styles.controls}>
+          <LocateButton />
+          <View style={[styles.zoom, overlaySurface(theme)]}>
+            <ZoomButton label="Zoom in" icon="plus" onPress={() => zoomBy(ZOOM_STEP)} />
+            <View style={[styles.zoomDivider, { backgroundColor: theme.border }]} />
+            <ZoomButton label="Zoom out" icon="minus" onPress={() => zoomBy(1 / ZOOM_STEP)} />
+          </View>
         </View>
       ) : null}
     </View>
+  );
+}
+
+function ZoomButton({ label, icon, onPress }: { label: string; icon: 'plus' | 'minus'; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable {...HOVER_FILL} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.zoomButton}>
+      <Icon name={icon} color={theme.text} size={20} />
+    </Pressable>
   );
 }
 
@@ -431,13 +513,8 @@ const styles = StyleSheet.create({
   gestureSurface: {
     flex: 1,
   },
-  zoom: {
-    position: 'absolute',
-    right: OVERLAY_EDGE,
-    bottom: OVERLAY_EDGE,
-    borderRadius: 22,
-    overflow: 'hidden',
-  },
+  controls: { position: 'absolute', right: OVERLAY_EDGE, bottom: OVERLAY_EDGE, gap: OVERLAY_EDGE },
+  zoom: { borderRadius: 22, overflow: 'hidden' },
   zoomButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  zoomGlyph: { fontSize: 22, lineHeight: 26 },
+  zoomDivider: { height: StyleSheet.hairlineWidth, marginHorizontal: 10 },
 });

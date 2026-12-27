@@ -1,4 +1,4 @@
-import { Children, isValidElement, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useCategoryColors } from '@/components/map/poi-marker';
@@ -7,6 +7,8 @@ import { PopIn } from '@/components/ui/pop-in';
 import { POI_CATEGORY_LABELS, POI_CATEGORY_ORDER } from '@/constants/poi-categories';
 import { CAMPUS_POIS } from '@/data/campus-pois';
 import { useTheme } from '@/hooks/use-theme';
+import { useEscape } from '@/hooks/use-escape';
+import { Fonts, Radius, Spacing, TOUCH_TARGET } from '@/constants/theme';
 import { HOVER_FILL } from '@/components/ui/ripple';
 
 // Only the categories the map actually draws: a swatch for a kind of building nobody has
@@ -24,7 +26,7 @@ export function overlaySurface(theme: { surface: string; border: string }) {
     backgroundColor: theme.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: theme.border,
-    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.08), 0 4px 16px rgba(0, 0, 0, 0.12)',
+    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 20px rgba(0, 0, 0, 0.12)',
   };
 }
 
@@ -32,11 +34,8 @@ export function overlaySurface(theme: { surface: string; border: string }) {
 export function LegendBox({ children }: { children: ReactNode }) {
   const theme = useTheme();
   const [open, setOpen] = useState(false);
+  useEscape(open, () => setOpen(false));
 
-  // The collapsed chip previews the swatch colors.
-  const colors = Children.toArray(children).flatMap((child) =>
-    isValidElement<{ color?: string }>(child) && child.props.color ? [child.props.color] : []
-  );
   const toggle = () => setOpen((current) => !current);
   if (open) {
     // Grows out of the chip's corner (bottom left).
@@ -49,7 +48,10 @@ export function LegendBox({ children }: { children: ReactNode }) {
           accessibilityLabel="Hide legend"
           onPress={toggle}
           style={[styles.panel, overlaySurface(theme)]}>
-          <Text style={[styles.panelTitle, { color: theme.textSecondary }]}>Legend</Text>
+          <View style={styles.panelHead}>
+            <Text style={[styles.panelTitle, { color: theme.text }]}>Legend</Text>
+            <Icon name="close" color={theme.textSecondary} size={16} />
+          </View>
           <View style={styles.list}>{children}</View>
         </Pressable>
       </PopIn>
@@ -63,18 +65,7 @@ export function LegendBox({ children }: { children: ReactNode }) {
       accessibilityLabel="Show legend"
       onPress={toggle}
       style={[styles.chip, overlaySurface(theme)]}>
-      <View style={styles.dots}>
-        {[...new Set(colors)].map((color, index) => (
-          <View
-            key={color}
-            style={[
-              styles.dot,
-              { backgroundColor: color, borderColor: theme.backgroundElement },
-              index > 0 && styles.dotOverlap,
-            ]}
-          />
-        ))}
-      </View>
+      <Icon name="legend" color={theme.textSecondary} size={18} />
       <Text style={[styles.chipLabel, { color: theme.text }]}>Legend</Text>
     </Pressable>
   );
@@ -87,7 +78,7 @@ export function LegendRow({ color, label, icon, dashed }: { color: string; label
   return (
     <View style={styles.row}>
       {icon ? (
-        <Icon name={icon} color={color} size={14} />
+        <Icon name={icon} color={color} size={16} />
       ) : (
         <View
           style={[
@@ -127,53 +118,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: 8,
-    paddingLeft: 10,
-    paddingRight: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
+    gap: Spacing.two,
+    minHeight: TOUCH_TARGET,
+    paddingLeft: Spacing.three - 2,
+    paddingRight: Spacing.three,
+    borderRadius: Radius.pill,
   },
-  dots: {
-    flexDirection: 'row',
-  },
-  dot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 2,
-  },
-  dotOverlap: {
-    marginLeft: -4,
-  },
-  chipLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  panel: {
-    alignSelf: 'flex-start',
-    gap: 8,
-    padding: 12,
-    borderRadius: 16,
-  },
-  panelTitle: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  list: {
-    gap: 6,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  swatch: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    marginHorizontal: 2.5,
-  },
-  label: {
-    fontSize: 12,
-  },
+  chipLabel: { fontFamily: Fonts.sans, fontSize: 14, fontWeight: '600' },
+  panel: { alignSelf: 'flex-start', gap: Spacing.two + 4, padding: Spacing.three, borderRadius: Radius.panel },
+  panelHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.four },
+  panelTitle: { fontFamily: Fonts.sans, fontSize: 14, fontWeight: '600' },
+  list: { gap: Spacing.two },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  swatch: { width: 12, height: 12, borderRadius: 4, marginHorizontal: 2 },
+  label: { fontFamily: Fonts.sans, fontSize: 14, lineHeight: 18, flexShrink: 1 },
 });

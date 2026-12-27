@@ -1,13 +1,15 @@
-import { Fragment, useMemo, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
+import { TextField } from '@/components/schedule/field';
 import { ThemedText } from '@/components/themed-text';
 import { BottomSheet } from '@/components/ui/bottom-sheet';
+import { ListGroup } from '@/components/ui/list-group';
 import { OptionRow } from '@/components/ui/option-row';
 import { Spacing } from '@/constants/theme';
 import { CAMPUS_LOTS } from '@/data/campus-lots';
 import { CAMPUS_POIS } from '@/data/campus-pois';
-import { useTheme } from '@/hooks/use-theme';
+import { useWideLayout } from '@/hooks/use-wide-layout';
 import { filterStartPointOptions, startPointOptions, type StartPoint } from '@/routing/start-point';
 import { useHome } from '@/state/home';
 import { setStartPoint, useStartPoint } from '@/state/start-point';
@@ -36,7 +38,7 @@ export function StartPointSheet({ visible, onClose }: StartPointSheetProps) {
   const userLocation = useUserLocation();
   const permission = useLocationPermission();
 
-  const theme = useTheme();
+  const wide = useWideLayout();
   const [query, setQuery] = useState('');
   const home = useHome();
   const allOptions = useMemo(() => startPointOptions(CAMPUS_POIS, CAMPUS_LOTS, home), [home]);
@@ -59,56 +61,51 @@ export function StartPointSheet({ visible, onClose }: StartPointSheetProps) {
             ? undefined
             : 'Waiting for a location fix';
 
-  // Each row carries its own heading (or none), so rendering stays a pure map.
-  const rows = options.map((option, index) => ({
-    option,
-    heading: index === 0 || options[index - 1].group !== option.group ? option.group : null,
-  }));
+  const groups = [...new Set(options.map((option) => option.group))];
 
   return (
-    <BottomSheet visible={visible} title="Start From" onClose={close}>
-      <TextInput
-        style={[styles.search, { color: theme.text, backgroundColor: theme.backgroundElement }]}
-        placeholder="Search buildings and lots"
-        placeholderTextColor={theme.textSecondary}
-        value={query}
-        onChangeText={setQuery}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="off"
-        accessibilityLabel="Search buildings and lots"
-      />
-      {rows.map(({ option, heading }) => {
-        return (
-          <Fragment key={option.key}>
-            {heading ? (
-              <View style={styles.heading}>
-                <ThemedText type="smallBold" themeColor="textSecondary">
-                  {heading}
-                </ThemedText>
-              </View>
-            ) : null}
-            <OptionRow
-              label={option.label}
-              description={option.key === 'current' ? locationNote : undefined}
-              selected={isSameStartPoint(selected, option.startPoint)}
-              onPress={() => {
-                setStartPoint(option.startPoint);
-                close();
-              }}
-            />
-          </Fragment>
-        );
-      })}
+    <BottomSheet visible={visible} title="Start from" onClose={close}>
+      <View style={styles.content}>
+        <TextField
+          placeholder="Search buildings and lots"
+          value={query}
+          onChangeText={setQuery}
+          // On a phone the keyboard would cover the list, whose first rows are the likely picks.
+          autoFocus={wide}
+          autoCapitalize="none"
+          autoCorrect={false}
+          accessibilityLabel="Search buildings and lots"
+        />
+        {groups.map((group) => (
+          <ListGroup key={group} title={group}>
+            {options
+              .filter((option) => option.group === group)
+              .map((option) => (
+                <OptionRow
+                  key={option.key}
+                  icon={option.key === 'current' ? 'locate' : undefined}
+                  label={option.label}
+                  description={option.key === 'current' ? locationNote : undefined}
+                  selected={isSameStartPoint(selected, option.startPoint)}
+                  onPress={() => {
+                    setStartPoint(option.startPoint);
+                    close();
+                  }}
+                />
+              ))}
+          </ListGroup>
+        ))}
+        {options.length === 0 ? (
+          <ThemedText themeColor="textSecondary" style={styles.nothing}>
+            No building or lot by that name.
+          </ThemedText>
+        ) : null}
+      </View>
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  // 16 px text, so iPhone Safari doesn't zoom the page when the box is tapped.
-  search: { borderRadius: 10, paddingHorizontal: Spacing.three, paddingVertical: 10, fontSize: 16 },
-  heading: {
-    paddingTop: Spacing.three,
-    paddingBottom: Spacing.one,
-  },
+  content: { gap: Spacing.four },
+  nothing: { textAlign: 'center' },
 });

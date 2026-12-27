@@ -3,7 +3,7 @@ import { createStore, useStore } from '@/state/create-store';
 import { persist } from '@/state/persist';
 
 /** The one-time tips, each shown where its feature is (see components/onboarding/tip.tsx). */
-export type TipId = 'map' | 'route-start' | 'building-inside' | 'parking';
+export type TipId = 'map' | 'route-start' | 'parking';
 
 type Onboarding = { welcomed: boolean; tipsSeen: TipId[] };
 

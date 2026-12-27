@@ -6,14 +6,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FloorPicker } from '@/components/map/floor-picker';
 import { IndoorLoading } from '@/components/map/indoor-loading';
 import { IndoorMapView } from '@/components/map/indoor-map-view';
-import { MapDrawer, OVERLAY_EDGE, OverlayChip } from '@/components/map/map-overlays';
+import { MapDrawer, MapOverlay, OVERLAY_EDGE, OverlayChip, WIDE_MAP_INSETS } from '@/components/map/map-overlays';
 import { UnmappedFloorNotice } from '@/components/map/unmapped-floor-notice';
 import { DirectionList } from '@/components/routing/route-directions';
 import { Icon } from '@/components/ui/icon';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Spacing, TOUCH_TARGET } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useWideLayout } from '@/hooks/use-wide-layout';
 import { buildingLabel } from '@/data/buildings';
 import { useHasHydrated } from '@/hooks/use-has-hydrated';
 import { usePlaceRoute, type RouteTarget } from '@/hooks/use-place-route';
@@ -52,6 +53,7 @@ export function IndoorRouteScreen({ target: wanted, backHref }: IndoorRouteScree
   // Back within this tab's stack; opened from elsewhere (or a deep link), to backHref.
   const goBack = () => (router.canDismiss() ? router.dismiss() : router.replace(backHref));
   const theme = useTheme();
+  const wide = useWideLayout();
 
   const backChip = (
     <OverlayChip onPress={goBack} accessibilityLabel="Back" style={styles.backChip}>
@@ -130,41 +132,44 @@ export function IndoorRouteScreen({ target: wanted, backHref }: IndoorRouteScree
           endLevel: room.level,
         }}
         highlightRooms={{ destination: room.room, start: startRoom }}
+        insets={wide ? { ...WIDE_MAP_INSETS, right: 64 } : { top: top + 60, left: 0, right: 52, bottom: 120 }}
       />
 
-      <View pointerEvents="box-none" style={[styles.topRow, { top: top + OVERLAY_EDGE }]}>
-        {backChip}
-        <OverlayChip>
-          <ThemedText type="smallBold" numberOfLines={1}>
-            {buildingLabel(destination.id)} {endName} · {floorLabel(floor)}
-          </ThemedText>
-        </OverlayChip>
-      </View>
-      <UnmappedFloorNotice plan={plans[floor]} level={floor} style={[styles.noticeRow, { top: top + OVERLAY_EDGE + 48 }]} />
       <FloorPicker
         levels={levels}
         selected={floor}
         onSelect={setChosenFloor}
         style={{ top: top + OVERLAY_EDGE, right: OVERLAY_EDGE }}
       />
+      <MapOverlay>
+        <View pointerEvents="box-none" style={styles.topRow}>
+          {backChip}
+          <OverlayChip>
+            <ThemedText type="label" numberOfLines={1}>
+              {buildingLabel(destination.id)} {endName} · {floorLabel(floor)}
+            </ThemedText>
+          </OverlayChip>
+        </View>
+        <UnmappedFloorNotice plan={plans[floor]} level={floor} style={styles.notice} />
 
-      <MapDrawer
-        open={isDrawerOpen}
-        onToggle={() => setIsDrawerOpen((open) => !open)}
-        label="indoor directions"
-        header={
-          <>
-            <ThemedText type="smallBold" numberOfLines={1} style={styles.centered}>
-              {destination.name} {endName}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1} style={styles.centered}>
-              {side ? `From the ${side} entrance` : `From ${start?.label ?? 'inside the building'}`} ·{' '}
-              {formatDuration(etaMinutes(indoor.meters))} walk · {formatDistance(indoor.meters, unit)}
-            </ThemedText>
-          </>
-        }>
-        <DirectionList steps={steps} onPressStep={(step) => step.level && setChosenFloor(step.level)} />
-      </MapDrawer>
+        <MapDrawer
+          open={isDrawerOpen}
+          onToggle={() => setIsDrawerOpen((open) => !open)}
+          label="indoor directions"
+          header={
+            <>
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                {destination.name} {endName}
+              </ThemedText>
+              <ThemedText style={styles.minutes}>{formatDuration(etaMinutes(indoor.meters))}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                {formatDistance(indoor.meters, unit)} {side ? `from the ${side} entrance` : `from ${start?.label ?? 'inside the building'}`}
+              </ThemedText>
+            </>
+          }>
+          <DirectionList steps={steps} onPressStep={(step) => step.level && setChosenFloor(step.level)} />
+        </MapDrawer>
+      </MapOverlay>
     </ThemedView>
   );
 }
@@ -174,16 +179,8 @@ const styles = StyleSheet.create({
   missing: { paddingHorizontal: OVERLAY_EDGE, gap: Spacing.three, alignItems: 'flex-start' },
   loading: { flex: 1, justifyContent: 'center', paddingBottom: Spacing.six },
   // Leaves room on the right for the floor picker.
-  topRow: {
-    position: 'absolute',
-    left: OVERLAY_EDGE,
-    right: OVERLAY_EDGE + 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  // Under the top row, clear of the floor picker.
-  noticeRow: { left: OVERLAY_EDGE, right: OVERLAY_EDGE + 48 },
-  backChip: { width: 44, height: 44, paddingHorizontal: 0, alignItems: 'center', justifyContent: 'center' },
-  centered: { textAlign: 'center' },
+  topRow: { alignSelf: 'stretch', marginRight: 48, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  notice: { position: 'relative', marginRight: 48 },
+  backChip: { width: TOUCH_TARGET, height: TOUCH_TARGET, flexShrink: 0, paddingHorizontal: 0, alignItems: 'center', justifyContent: 'center' },
+  minutes: { fontSize: 28, lineHeight: 34, fontWeight: 700, letterSpacing: -0.5 },
 });

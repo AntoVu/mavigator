@@ -1,24 +1,31 @@
 import { useIsFocused, useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CampusMapView } from '@/components/map/campus-map-view';
-import { overlaySurface } from '@/components/map/map-legend';
-import { MapDrawer, OVERLAY_EDGE, OverlayChip } from '@/components/map/map-overlays';
+import { LocateButton } from '@/components/map/locate-button';
+import { MapDrawer, MapOverlay, OverlayChip, WIDE_MAP_INSETS } from '@/components/map/map-overlays';
 import { DirectionList } from '@/components/routing/route-directions';
 import { StartPointSheet } from '@/components/routing/start-point-sheet';
 import { Tip } from '@/components/onboarding/tip';
 import { Icon } from '@/components/ui/icon';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { dateToTime, displayTime } from '@/components/settings/time-format';
+import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
-import { Spacing } from '@/constants/theme';
+import { Segmented } from '@/components/ui/segmented';
+import { ROUTE_COLORS } from '@/constants/routing';
+import { withOpacity } from '@/constants/schedule';
+import { Radius, Spacing, TOUCH_TARGET } from '@/constants/theme';
 import { CAMPUS_POIS } from '@/data/campus-pois';
 import { useHasHydrated } from '@/hooks/use-has-hydrated';
 import { usePlaceRoute, type RouteTarget } from '@/hooks/use-place-route';
 import { useTheme } from '@/hooks/use-theme';
-import { PANEL_WIDTH } from '@/hooks/use-wide-layout';
+import { useWideLayout } from '@/hooks/use-wide-layout';
+import { useSchedule } from '@/context/schedule-context';
+import { useTimeFormat } from '@/state/time-format';
 import { amenityById, amenityPlace } from '@/routing/amenities';
 import { hasIndoorData } from '@/routing/campus-graph';
 import type { TravelMode } from '@/routing/eta';
@@ -32,7 +39,6 @@ import { avoidCrowdsStore, useAvoidCrowds } from '@/state/avoid-crowds';
 import { useDistanceUnit, type DistanceUnit } from '@/state/distance-unit';
 import { dropPin } from '@/state/start-point';
 import { useLocationPermission, useUserLocation } from '@/state/user-location';
-import { HOVER_FILL, RIPPLE } from '@/components/ui/ripple';
 
 /** How long to wait for a first GPS fix before asking where to start, and a beat to see the screen when it's off. */
 const FINDING_MS = 6000;
@@ -63,6 +69,9 @@ export function RouteScreen({ target: wanted, title, indoorHref, backHref }: Rou
   const router = useRouter();
   const theme = useTheme();
   const { top } = useSafeAreaInsets();
+  const wide = useWideLayout();
+  const { currentTime } = useSchedule();
+  const timeFormat = useTimeFormat();
   const userLocation = useUserLocation();
   const { startPoint, start, destination, room, route, legs, directions, staffOnly, crowds, loading, missing, building } =
     usePlaceRoute(target);
@@ -111,6 +120,22 @@ export function RouteScreen({ target: wanted, title, indoorHref, backHref }: Rou
   const missingRoom = !!destination && !!wantedRoom && !!route && !room && hasIndoorData(destination.id);
   const unmappedFloor = missingRoom && unmappedFloorOf(building(destination.id)?.plans, wantedRoom);
 
+  const summary = summaryFor({
+    startPoint,
+    isFinding,
+    start,
+    destination,
+    route,
+    legs,
+    mode,
+    unit,
+    loading,
+    staffRoom: staffOnly ? wantedRoom : undefined,
+    lookingFor: amenity && amenityById(amenity)!.label,
+  });
+  const arrival = summary.minutes ? displayTime(dateToTime(new Date(currentTime.getTime() + summary.minutes * 60_000)), timeFormat) : null;
+  const walks = !!legs?.outdoor;
+
   return (
     <ThemedView style={styles.container}>
       <CampusMapView
@@ -119,6 +144,7 @@ export function RouteScreen({ target: wanted, title, indoorHref, backHref }: Rou
         route={legs?.outdoor?.path}
         routeEnds={legs?.outdoor ? { start: start?.placeId, destination: destination?.id } : undefined}
         crowdZones={crowds.busy}
+        insets={wide ? WIDE_MAP_INSETS : { top: top + 60, left: 0, bottom: DRAWER_HEIGHT }}
         // Long-press drops a pin and starts the route there, as on the Map tab.
         onLongPressCoordinate={dropPin}
         userLocation={
@@ -126,147 +152,137 @@ export function RouteScreen({ target: wanted, title, indoorHref, backHref }: Rou
         }
       />
 
-      <View pointerEvents="box-none" style={[styles.topRow, { top: top + OVERLAY_EDGE }]}>
-        <OverlayChip onPress={goBack} accessibilityLabel="Back" style={styles.backChip}>
-          <Icon name="back" color={theme.text} size={22} />
-        </OverlayChip>
-        {target ? (
-          <OverlayChip
-            onPress={() => setIsStartSheetVisible(true)}
-            accessibilityLabel={
-              start ? `Starting from ${start.label}. Tap to change it.` : 'Choose a starting point'
-            }>
-            <View style={styles.chipRow}>
-              <ThemedText type="smallBold" numberOfLines={1} style={styles.chipText}>
-                {start ? `From ${start.label}` : 'Choose a start'}
-              </ThemedText>
-              <Icon name="chevronUpDown" color={theme.textSecondary} size={16} />
-            </View>
+      <MapOverlay>
+        <View pointerEvents="box-none" style={styles.topRow}>
+          <OverlayChip onPress={goBack} accessibilityLabel="Back" style={styles.backChip}>
+            <Icon name="back" color={theme.text} size={22} />
           </OverlayChip>
-        ) : null}
-        {target ? (
-          <View
-            accessibilityRole="radiogroup"
-            style={[styles.modeToggle, overlaySurface(theme)]}>
-            {(['walking', 'biking'] as const).map((option) => (
-              <Pressable
-                {...HOVER_FILL}
-                key={option}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: mode === option }}
-                onPress={() => setMode(option)}
-                style={[styles.modeOption, mode === option && { backgroundColor: theme.background }]}>
-                <ThemedText type="smallBold" themeColor={mode === option ? 'text' : 'textSecondary'}>
-                  {option === 'walking' ? 'Walk' : 'Bike'}
+          {target ? (
+            <OverlayChip
+              onPress={() => setIsStartSheetVisible(true)}
+              accessibilityLabel={start ? `Starting from ${start.label}. Tap to change it.` : 'Choose a starting point'}
+              style={wide && styles.startWide}>
+              <View style={styles.chipRow}>
+                <ThemedText type="label" numberOfLines={1} style={styles.chipText}>
+                  {start ? (
+                    <>
+                      <ThemedText themeColor="textSecondary">From </ThemedText>
+                      {start.label}
+                    </>
+                  ) : (
+                    'Choose a start'
+                  )}
                 </ThemedText>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
-      </View>
-
-      <MapDrawer
-        open={isDrawerOpen}
-        onToggle={() => setIsDrawerOpen((open) => !open)}
-        label="directions"
-        header={
-          <>
-            <ThemedText type="smallBold" numberOfLines={1} style={styles.centered}>
-              {!hasHydrated ? '' : amenity ? amenityPlace(amenity, destination, room?.room) : title}
-            </ThemedText>
-            {target ? (
-              <ThemedText
-                type="small"
-                themeColor="textSecondary"
-                numberOfLines={isDrawerOpen ? undefined : 1}
-                style={styles.centered}>
-                {summaryFor({
-                  startPoint,
-                  isFinding,
-                  start,
-                  destination,
-                  route,
-                  legs,
-                  mode,
-                  unit,
-                  loading,
-                  staffRoom: staffOnly ? wantedRoom : undefined,
-                  lookingFor: amenity && amenityById(amenity)!.label,
-                })}
-              </ThemedText>
-            ) : null}
-          </>
-        }
-        footer={
-          <>
-            {askGoAround ? (
-              <View style={styles.askRow}>
-                <ThemedText type="small" style={styles.crowdNote}>
-                  {crowdNote(false, crowds, mode)} Go around?
-                </ThemedText>
-                <Chip label="Go around" selected onPress={() => avoidCrowdsStore.set(true)} />
-                <Chip label="Keep" onPress={() => setKeepRoute(true)} />
+                <Icon name="chevronUpDown" color={theme.textSecondary} size={16} />
               </View>
-            ) : null}
-            {legs?.indoor && room ? (
-              <Pressable
-                {...RIPPLE}
-                accessibilityRole="button"
-                onPress={() => router.push(indoorHref)}
-                style={[styles.insideButton, { backgroundColor: theme.primary }, isInside && styles.insideNow]}>
-                <ThemedText type="smallBold" style={[styles.insideButtonText, { color: isInside ? '#fff' : theme.onPrimary }]}>
-                  {isInside ? `You're in ${destination?.name} · ` : ''}Go inside ·{' '}
-                  {room.room ? `Room ${room.room}` : amenity ? amenityById(amenity)!.label : 'Inside'}
-                </ThemedText>
-                <Icon name="chevronRight" color={isInside ? '#fff' : theme.onPrimary} size={16} />
-              </Pressable>
-            ) : null}
-          </>
-        }>
+            </OverlayChip>
+          ) : null}
+        </View>
         {target ? (
-          <View style={styles.crowdRow}>
-            <Chip
-              label="Avoid crowds"
-              selected={avoidCrowds}
-              accessibilityLabel={avoidCrowds ? 'Avoid crowds is on. Tap to turn it off.' : 'Avoid crowds is off. Tap to turn it on.'}
-              onPress={() => avoidCrowdsStore.set(!avoidCrowds)}
-            />
-            <ThemedText type="small" themeColor="textSecondary" style={styles.crowdNote}>
-              {crowdNote(avoidCrowds, crowds, mode)}
-            </ThemedText>
-          </View>
+          <Tip id="route-start" text="Tap “From” to start somewhere else: your location, home, a building, a lot or a dropped pin." />
         ) : null}
-        {missingRoom ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            {missing
-              ? "The indoor map couldn't be downloaded, so this ends at the building. Check your connection and open this again."
-              : unmappedFloor
-              ? `${floorLabel(unmappedFloor)} isn't mapped yet, so the route to Room ${wantedRoom} ends at the building.`
-              : `Room ${wantedRoom} is not on the indoor map yet, so this ends at the building.`}
-          </ThemedText>
-        ) : null}
-        {legs?.outdoor ? (
-          <DirectionList steps={directions} />
-        ) : null}
-      </MapDrawer>
 
-      {target ? (
-        <Tip
-          id="route-start"
-          text="Tap “From …” to change where you start: your location, Home, a building, a lot or a dropped pin."
-          style={[styles.tip, { top: top + OVERLAY_EDGE + 56 }]}
-        />
-      ) : null}
+        <MapDrawer
+          open={isDrawerOpen}
+          onToggle={() => setIsDrawerOpen((open) => !open)}
+          label="directions"
+          above={wide ? undefined : <><View /><LocateButton /></>}
+          header={
+            <>
+              <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+                {!hasHydrated ? '' : amenity ? amenityPlace(amenity, destination, room?.room) : title}
+              </ThemedText>
+              {target ? (
+                summary.minutes ? (
+                  <>
+                    {/* The answer first, and biggest: how long, and when that gets you there. */}
+                    <View style={styles.eta}>
+                      <ThemedText style={styles.minutes}>{formatDuration(summary.minutes)}</ThemedText>
+                      <ThemedText themeColor="textSecondary" numberOfLines={1} style={styles.arrival}>
+                        arrive {arrival}
+                      </ThemedText>
+                    </View>
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {summary.text}
+                    </ThemedText>
+                  </>
+                ) : (
+                  <ThemedText type="label">{summary.text}</ThemedText>
+                )
+              ) : null}
+            </>
+          }
+          footer={
+            <>
+              {askGoAround ? (
+                <View style={[styles.ask, { backgroundColor: withOpacity(ROUTE_COLORS.crowd, 0.14) }]}>
+                  <ThemedText type="small">{crowdNote(false, crowds, mode)}</ThemedText>
+                  <View style={styles.askChoices}>
+                    <Chip label="Go around" selected onPress={() => avoidCrowdsStore.set(true)} />
+                    <Chip label="Keep this route" onPress={() => setKeepRoute(true)} />
+                  </View>
+                </View>
+              ) : null}
+              {walks || (legs?.indoor && room) ? (
+                <View style={styles.actions}>
+                  {walks ? <Segmented label="Travel by" options={MODES} value={mode} onChange={setMode} style={styles.action} /> : null}
+                  {legs?.indoor && room ? (
+                    <Button
+                      label={isInside ? "You're here: go inside" : 'Go inside'}
+                      accessibilityLabel={`Go inside: ${room.room ? `Room ${room.room}` : amenity ? amenityById(amenity)!.label : destination?.name}`}
+                      trailingIcon="chevronRight"
+                      color={isInside ? INSIDE_NOW : undefined}
+                      onPress={() => router.push(indoorHref)}
+                      style={styles.action}
+                    />
+                  ) : null}
+                </View>
+              ) : null}
+              {missingRoom ? (
+                <ThemedText type="small" themeColor="textSecondary" style={styles.missingRoom}>
+                  {missing
+                    ? "The indoor map couldn't be downloaded, so this ends at the building. Check your connection and open this again."
+                    : unmappedFloor
+                      ? `${floorLabel(unmappedFloor)} isn't mapped yet, so the route to Room ${wantedRoom} ends at the building.`
+                      : `Room ${wantedRoom} is not on the indoor map yet, so this ends at the building.`}
+                </ThemedText>
+              ) : null}
+            </>
+          }>
+          {walks ? (
+            <>
+              <DirectionList steps={directions} />
+              <View style={styles.crowdRow}>
+                <Chip
+                  label="Avoid crowds"
+                  selected={avoidCrowds}
+                  accessibilityLabel={avoidCrowds ? 'Avoid crowds is on. Tap to turn it off.' : 'Avoid crowds is off. Tap to turn it on.'}
+                  onPress={() => avoidCrowdsStore.set(!avoidCrowds)}
+                />
+                <ThemedText type="small" themeColor="textSecondary" style={styles.crowdNote}>
+                  {crowdNote(avoidCrowds, crowds, mode)}
+                </ThemedText>
+              </View>
+            </>
+          ) : null}
+        </MapDrawer>
+      </MapOverlay>
 
-      <StartPointSheet
-        visible={isStartSheetVisible}
-        onClose={() => setIsStartSheetVisible(false)}
-      />
+      <StartPointSheet visible={isStartSheetVisible} onClose={() => setIsStartSheetVisible(false)} />
     </ThemedView>
   );
 }
 
-/** One line saying either how far the walk is, or exactly what is stopping us working it out. */
+const MODES = [
+  { value: 'walking', label: 'Walk', icon: 'walk' },
+  { value: 'biking', label: 'Bike', icon: 'bike' },
+] as const;
+/** About what the closed drawer covers of a phone's map. */
+const DRAWER_HEIGHT = 190;
+/** You're there: green like the route's start, dark enough for white text (5:1). */
+const INSIDE_NOW = '#15803D';
+
+/** How long the trip takes and what it is made of, or exactly what is stopping us working it out (no `minutes`). */
 function summaryFor({
   startPoint,
   isFinding,
@@ -295,64 +311,48 @@ function summaryFor({
   lookingFor?: string;
   /** Set when the room is reachable only through a staff-only hallway. */
   staffRoom?: string;
-}): string {
-  if (!destination && !lookingFor) return 'That building is not on the map.';
-  if (isFinding) return 'Finding your location…';
-  if (!startPoint) return 'Pick a starting point to see the walk there.';
-  if (loading) return 'Loading the indoor map…';
-  if (!start) return 'That starting point is unavailable right now. Pick another.';
-  if (!destination) return `No ${lookingFor!.toLowerCase()} on the indoor maps can be reached from here.`;
-  if (staffRoom) return `Room ${staffRoom} is in a staff-only area, so there's no public way in.`;
+}): { minutes?: number; text: string } {
+  const only = (text: string) => ({ text });
+  if (!destination && !lookingFor) return only('That building is not on the map.');
+  if (isFinding) return only('Finding your location…');
+  if (!startPoint) return only('Pick a starting point to see the walk there.');
+  if (loading) return only('Loading the indoor map…');
+  if (!start) return only('That starting point is unavailable right now. Pick another.');
+  if (!destination) return only(`No ${lookingFor!.toLowerCase()} on the indoor maps can be reached from here.`);
+  if (staffRoom) return only(`Room ${staffRoom} is in a staff-only area, so there's no public way in.`);
   if (!route || !legs) {
-    return startPoint.kind === 'currentLocation'
-      ? "You're too far from campus to walk there. Pick another starting point."
-      : 'No walking route found between those two places.';
+    return only(
+      startPoint.kind === 'currentLocation'
+        ? "You're too far from campus to walk there. Pick another starting point."
+        : 'No walking route found between those two places.'
+    );
   }
 
   // Biking only covers the way to the door; inside is always walking pace.
   const times = legTimes(legs, mode);
   const distance = formatDistance((legs.outdoor?.meters ?? 0) + (legs.indoor?.meters ?? 0), unit);
-  const verb = mode === 'biking' ? 'bike' : 'walk';
-  if (!legs.indoor) return `${formatDuration(times.outdoorMinutes)} ${verb} · ${distance}`;
-  const inside = `${formatDuration(times.indoorMinutes)} inside`;
-  return mode === 'biking'
-    ? `${formatDuration(times.totalMinutes)} (${formatDuration(times.outdoorMinutes)} bike + ${inside}) · ${distance}`
-    : `${formatDuration(times.totalMinutes)} walk (${inside}) · ${distance}`;
+  if (!legs.indoor) return { minutes: times.outdoorMinutes, text: distance };
+  return {
+    minutes: times.totalMinutes,
+    text: `${distance} · ${formatDuration(times.indoorMinutes)} of it inside`,
+  };
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  // Under the chips, pointing at the start chip.
-  tip: { position: 'absolute', left: OVERLAY_EDGE, right: OVERLAY_EDGE, maxWidth: PANEL_WIDTH },
-  topRow: {
-    position: 'absolute',
-    left: OVERLAY_EDGE,
-    right: OVERLAY_EDGE,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  backChip: { width: 44, height: 44, paddingHorizontal: 0, alignItems: 'center', justifyContent: 'center' },
-  modeToggle: { flexDirection: 'row', borderRadius: 999, padding: 3 },
-  modeOption: { paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.one + 2, borderRadius: 999 },
-  centered: { textAlign: 'center' },
-  chipRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  topRow: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  backChip: { width: TOUCH_TARGET, height: TOUCH_TARGET, flexShrink: 0, paddingHorizontal: 0, alignItems: 'center', justifyContent: 'center' },
+  startWide: { flex: 1 },
+  chipRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
   chipText: { flexShrink: 1 },
-  crowdRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginBottom: Spacing.two },
+  eta: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
+  minutes: { fontSize: 28, lineHeight: 34, fontWeight: 700, letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
+  arrival: { flexShrink: 1, fontVariant: ['tabular-nums'] },
+  crowdRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2, marginTop: Spacing.one },
   crowdNote: { flex: 1 },
-  askRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.two },
-  insideButton: {
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.one,
-    marginTop: Spacing.two,
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: 999,
-  },
-  insideButtonText: { textAlign: 'center', flexShrink: 1 },
-  // You're there: green like the route's start, dark enough for white text (5:1).
-  insideNow: { alignSelf: 'stretch', backgroundColor: '#15803D', paddingVertical: Spacing.three },
+  ask: { gap: Spacing.two, marginTop: Spacing.three - 4, padding: Spacing.three - 4, borderRadius: Radius.control },
+  askChoices: { flexDirection: 'row', gap: Spacing.two },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2, marginTop: Spacing.three - 4 },
+  action: { flexGrow: 1, flexBasis: 0, paddingHorizontal: Spacing.two },
+  missingRoom: { marginTop: Spacing.two + 2 },
 });

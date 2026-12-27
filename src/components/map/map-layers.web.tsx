@@ -160,7 +160,7 @@ export function MapCanvas({ size, animatedStyle, layers, children, badges }: Map
     <>
       <Animated.View style={[styles.surface, animatedStyle]}>
         <svg {...drawing} className="campus">
-          <rect className="land" width={CAMPUS_VIEWBOX.width} height={CAMPUS_VIEWBOX.height} />
+          <rect className="land" onClick={layers.onPressLand} width={CAMPUS_VIEWBOX.width} height={CAMPUS_VIEWBOX.height} />
           <StaticLayer
             part="shapes"
             className={className}

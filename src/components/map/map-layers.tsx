@@ -37,6 +37,8 @@ export type MapLayerProps = {
   shownLabels: ReadonlySet<string>;
   onPressPoi?: (poi: PointOfInterest) => void;
   onPressLot?: (lot: CampusLot) => void;
+  /** The ground, away from any building or lot. */
+  onPressLand?: () => void;
 };
 
 export type MapCanvasProps = {
@@ -59,7 +61,7 @@ export function MapCanvas({ size, animatedStyle, layers, children, badges }: Map
       {/* Rendered at `size` (cover-fit, aspect-correct) instead of "100%"/slice: see getCoverSize()'s
           comment for why that's what makes the cropped edges of the campus reachable by panning. */}
       <Svg style={{ flexShrink: 0 }} width={size.width} height={size.height} viewBox={`0 0 ${CAMPUS_VIEWBOX.width} ${CAMPUS_VIEWBOX.height}`}>
-        <Rect x={0} y={0} width={CAMPUS_VIEWBOX.width} height={CAMPUS_VIEWBOX.height} fill={theme.backgroundElement} />
+        <Rect x={0} y={0} width={CAMPUS_VIEWBOX.width} height={CAMPUS_VIEWBOX.height} fill={theme.backgroundElement} onPress={layers.onPressLand} />
         <MapBase {...layers} />
         {children}
         <MapNames {...layers} />
