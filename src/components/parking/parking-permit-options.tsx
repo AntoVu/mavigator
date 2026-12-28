@@ -1,6 +1,6 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
+import { ListGroup } from '@/components/ui/list-group';
 import { OptionRow } from '@/components/ui/option-row';
 import {
   NO_PERMIT,
@@ -12,51 +12,36 @@ import { Spacing } from '@/constants/theme';
 import { parkingPermitStore, useSelectedParkingPermit } from '@/state/parking-permit';
 
 // The permit list, grouped by pass type and bound straight to parkingPermitStore. Shown both in
-// Settings > Your Profile > Parking Permit and in the Parking tab's sheet; because both
+// Settings > Your Profile > Parking permit and in the Parking tab's sheet; because both
 // render this, a pick in one place is already the pick in the other.
-export function ParkingPermitOptions() {
+export function ParkingPermitOptions({ onPick }: { onPick?: () => void }) {
   const selectedPermit = useSelectedParkingPermit();
+  const last = PARKING_PERMIT_GROUPS.length - 1;
+  const pick = (permit: typeof selectedPermit) => {
+    parkingPermitStore.set(permit);
+    onPick?.();
+  };
 
   return (
-    <>
-      <OptionRow
-        label={NO_PERMIT}
-        selected={selectedPermit === NO_PERMIT}
-        onPress={() => parkingPermitStore.set(NO_PERMIT)}
-      />
-      {PARKING_PERMIT_GROUPS.map((group) => (
-        <PermitGroup key={group.title} title={group.title}>
+    <View style={styles.groups}>
+      <ListGroup footer="The map colors each lot by whether your permit lets you park there.">
+        <OptionRow label={NO_PERMIT} selected={selectedPermit === NO_PERMIT} onPress={() => pick(NO_PERMIT)} />
+      </ListGroup>
+      {PARKING_PERMIT_GROUPS.map((group, index) => (
+        <ListGroup key={group.title} title={group.title} footer={index === last ? PARKING_DISCLAIMER : undefined}>
           {group.permits.map((permit) => (
             <OptionRow
               key={permit}
               label={permit}
               description={PARKING_PERMIT_DESCRIPTIONS[permit]}
               selected={selectedPermit === permit}
-              onPress={() => parkingPermitStore.set(permit)}
+              onPress={() => pick(permit)}
             />
           ))}
-        </PermitGroup>
+        </ListGroup>
       ))}
-      <ThemedText type="small" themeColor="textSecondary" style={styles.heading}>
-        {PARKING_DISCLAIMER}
-      </ThemedText>
-    </>
+    </View>
   );
 }
 
-function PermitGroup({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <>
-      <ThemedText type="smallBold" themeColor="textSecondary" style={styles.heading}>
-        {title}
-      </ThemedText>
-      {children}
-    </>
-  );
-}
-
-const styles = StyleSheet.create({
-  heading: {
-    marginTop: Spacing.three,
-  },
-});
+const styles = StyleSheet.create({ groups: { gap: Spacing.four } });

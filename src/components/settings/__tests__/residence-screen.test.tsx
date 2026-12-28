@@ -1,5 +1,6 @@
 import { act } from 'react';
 import renderer from 'react-test-renderer';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import ResidenceScreen from '@/app/settings/profile/residence';
 import { OptionRow } from '@/components/ui/option-row';
@@ -12,7 +13,11 @@ jest.mock('expo-router', () => ({ Stack: { Screen: () => null } }));
 function render() {
   let tree: renderer.ReactTestRenderer | undefined;
   act(() => {
-    tree = renderer.create(<ResidenceScreen />);
+    tree = renderer.create(
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
+        <ResidenceScreen />
+      </SafeAreaProvider>
+    );
   });
   return tree!;
 }
@@ -23,7 +28,7 @@ const row = (tree: renderer.ReactTestRenderer, label: string) =>
 
 const HALL = CAMPUS_POIS.find((poi) => poi.category === 'residence')!;
 
-describe('On-Campus Residence screen', () => {
+describe('On-campus residence screen', () => {
   beforeEach(() => {
     homeStore.set(null);
     startPointStore.set(null);
