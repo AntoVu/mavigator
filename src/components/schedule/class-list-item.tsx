@@ -1,7 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import {
   CLASS_FLAG_COLORS,
   CLASS_STATUS_COLORS,
@@ -9,14 +8,15 @@ import {
   withOpacity,
 } from '@/constants/schedule';
 import { displayTime } from '@/components/settings/time-format';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { ScheduleClass } from '@/types/schedule';
 import { buildingLabel } from '@/data/buildings';
 import { formatDistance, formatDuration } from '@/routing/format';
 import { useDistanceUnit } from '@/state/distance-unit';
 import { useTimeFormat } from '@/state/time-format';
-import { HOVER_FILL } from '@/components/ui/ripple';
+import { Icon } from '@/components/ui/icon';
+import { RIPPLE } from '@/components/ui/ripple';
 
 export { CLASS_FLAG_COLORS, getClassFlagColor };
 
@@ -48,7 +48,7 @@ export function ClassListItem({
     (scheduleClass.status === 'upcoming' || scheduleClass.startsInMinutes != null);
   const flagColor = color ?? getClassFlagColor(scheduleClass.courseCode, index);
 
-  // In progress wins over upcoming so a card never glows two colors.
+  // The class now is ringed in green, the next one in yellow; now wins, so a card never has two.
   const glowColor = isInProgress
     ? CLASS_STATUS_COLORS.inProgress
     : isUpcoming
@@ -68,148 +68,117 @@ export function ClassListItem({
 
   return (
     <Pressable
-      {...HOVER_FILL}
+      {...RIPPLE}
       onPress={() => onPress(scheduleClass)}
       accessibilityRole="button"
+      accessibilityLabel={`${scheduleClass.courseCode}, ${scheduleClass.courseName}, ${startTime} to ${endTime}, ${buildingLabel(scheduleClass.buildingId)} ${scheduleClass.roomNumber}${isUpcoming ? `, ${statusLabel}` : isDone ? ', done' : ''}`}
       {...(selection && {
         accessibilityRole: 'checkbox' as const,
         accessibilityLabel: scheduleClass.courseCode,
         accessibilityState: { checked: selection.selected },
+        'aria-checked': selection.selected,
       })}
       style={styles.pressable}>
-      <ThemedView
-        type="backgroundElement"
+      <View
         testID="class-card"
         style={[
           styles.card,
-          glowColor && {
-            borderColor: withOpacity(glowColor, 0.45),
-            boxShadow: `0 0 12px 2px ${withOpacity(glowColor, 0.35)}`,
-          },
+          { backgroundColor: theme.card },
+          glowColor
+            ? {
+                borderColor: withOpacity(glowColor, 0.45),
+                boxShadow: `0 0 0 2px ${withOpacity(glowColor, 0.35)}`,
+              }
+            : null,
         ]}>
-        <View testID="class-flag-bar" style={[styles.flagBar, { backgroundColor: flagColor }]} />
         {selection ? (
-          <View style={styles.selectColumn}>
-            <View
-              testID="class-select-mark"
-              style={[
-                styles.selectCircle,
-                selection.selected
-                  ? { backgroundColor: theme.primary, borderColor: theme.primary }
-                  : { borderColor: theme.textSecondary },
-              ]}>
-              {selection.selected ? <View testID="class-select-tick" style={[styles.selectTick, { borderColor: theme.onPrimary }]} /> : null}
-            </View>
+          <View
+            testID="class-select-mark"
+            style={[
+              styles.selectCircle,
+              selection.selected
+                ? { backgroundColor: theme.primary, borderColor: theme.primary }
+                : { borderColor: theme.textSecondary },
+            ]}>
+            {selection.selected ? (
+              <View testID="class-select-tick">
+                <Icon name="check" color={theme.onPrimary} size={16} />
+              </View>
+            ) : null}
           </View>
         ) : null}
-        <View style={styles.cardContent}>
-          <View style={styles.headerRow}>
-            <ThemedText type="smallBold" style={styles.titleText}>
-              {scheduleClass.courseCode}: {scheduleClass.courseName}
-            </ThemedText>
-            <View style={styles.headerActions}>
-              {isDone ? (
-                <View
-                  testID="class-done-check"
-                  accessible
-                  accessibilityLabel="Done"
-                  style={styles.doneCircle}>
-                  <View style={styles.doneTick} />
-                </View>
-              ) : null}
-            </View>
-          </View>
-          <ThemedText type="small" themeColor="textSecondary">
-            {buildingLabel(scheduleClass.buildingId)} {scheduleClass.roomNumber} · {startTime} -{' '}
+        {/* When, then what and where: a column of times is what the eye runs down. */}
+        <View style={styles.times}>
+          <ThemedText type="smallBold" themeColor={isDone ? 'textSecondary' : 'text'} style={styles.time}>
+            {startTime}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" style={styles.time}>
             {endTime}
           </ThemedText>
+        </View>
+        <View testID="class-flag-bar" style={[styles.flagBar, { backgroundColor: flagColor }, isDone && styles.dimmed]} />
+        <View style={styles.cardContent}>
+          <ThemedText type="label" themeColor={isDone ? 'textSecondary' : 'text'} style={styles.course}>
+            {scheduleClass.courseName}
+          </ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {scheduleClass.courseCode} · {buildingLabel(scheduleClass.buildingId)} {scheduleClass.roomNumber}
+          </ThemedText>
           {isUpcoming ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              {statusLabel}
-              {scheduleClass.distanceMiles != null
-                ? ` · ${formatDistance(scheduleClass.distanceMiles * 1609.344, distanceUnit)} away`
-                : ''}
-              {scheduleClass.walkMinutes != null ? ` · ~${scheduleClass.walkMinutes} min walk` : ''}
-            </ThemedText>
+            <View style={styles.status}>
+              <View style={[styles.statusDot, { backgroundColor: isInProgress ? CLASS_STATUS_COLORS.inProgress : CLASS_STATUS_COLORS.upcoming }]} />
+              <ThemedText type="small" style={styles.statusText}>
+                {statusLabel}
+                {scheduleClass.distanceMiles != null
+                  ? ` · ${formatDistance(scheduleClass.distanceMiles * 1609.344, distanceUnit)} away`
+                  : ''}
+                {scheduleClass.walkMinutes != null ? ` · ~${scheduleClass.walkMinutes} min walk` : ''}
+              </ThemedText>
+            </View>
           ) : null}
         </View>
-      </ThemedView>
+        {isDone ? (
+          <View testID="class-done-check" accessible accessibilityLabel="Done">
+            <Icon name="check" color={CLASS_STATUS_COLORS.done} size={22} />
+          </View>
+        ) : selection ? null : (
+          <Icon name="chevronRight" color={theme.textSecondary} size={18} />
+        )}
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   // The card's rounding, so the hover shade has the same corners.
-  pressable: { borderRadius: Spacing.three },
+  pressable: { borderRadius: Radius.card },
   card: {
-    borderRadius: Spacing.three,
-    overflow: 'hidden',
+    minHeight: 72,
+    borderRadius: Radius.card,
     flexDirection: 'row',
-    alignItems: 'stretch',
-    // Always reserve the border so the status glow doesn't shift the layout.
+    alignItems: 'center',
+    gap: Spacing.three - 4,
+    padding: Spacing.three,
+    // Always reserve the border so the status ring doesn't shift the layout.
     borderWidth: 1,
     borderColor: 'transparent',
   },
-  doneCircle: {
+  times: { width: 68 },
+  // Same-width digits, so the times line up down the list.
+  time: { fontVariant: ['tabular-nums'] },
+  flagBar: { width: 4, borderRadius: 2, alignSelf: 'stretch' },
+  dimmed: { opacity: 0.45 },
+  cardContent: { flex: 1, gap: Spacing.half },
+  course: { fontWeight: 600 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: Spacing.one },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  statusText: { flex: 1, fontWeight: 500 },
+  selectCircle: {
     width: 24,
     height: 24,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: CLASS_STATUS_COLORS.done,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  // A rotated "L" (right + bottom borders) reads as a check on every platform, no icon font.
-  doneTick: {
-    width: 5,
-    height: 10,
-    marginTop: -2,
-    borderRightWidth: 2,
-    borderBottomWidth: 2,
-    borderColor: CLASS_STATUS_COLORS.done,
-    transform: [{ rotate: '45deg' }],
-  },
-  flagBar: {
-    width: 5,
-  },
-  cardContent: {
-    flex: 1,
-    padding: Spacing.three,
-    gap: Spacing.one,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  titleText: {
-    flex: 1,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  selectColumn: {
-    justifyContent: 'center',
-    paddingLeft: Spacing.three,
-  },
-  selectCircle: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // Same drawn check as doneTick, in white on the filled circle.
-  selectTick: {
-    width: 5,
-    height: 10,
-    marginTop: -2,
-    borderRightWidth: 2,
-    borderBottomWidth: 2,
-    transform: [{ rotate: '45deg' }],
   },
 });

@@ -63,7 +63,7 @@ export function TimePickerField({
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${value || 'not set'}. Tap to choose a time.`}
         onPress={openPicker}
-        style={[styles.field, { backgroundColor: theme.backgroundElement }]}>
+        style={[styles.field, { backgroundColor: theme.card }]}>
         <ThemedText themeColor={value ? 'text' : 'textSecondary'} style={styles.fieldText}>
           {value || placeholder}
         </ThemedText>
