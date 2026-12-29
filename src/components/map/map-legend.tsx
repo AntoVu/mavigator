@@ -5,7 +5,9 @@ import { useCategoryColors } from '@/components/map/poi-marker';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { PopIn } from '@/components/ui/pop-in';
 import { POI_CATEGORY_LABELS, POI_CATEGORY_ORDER } from '@/constants/poi-categories';
+import { ROUTE_COLORS } from '@/constants/routing';
 import { CAMPUS_POIS } from '@/data/campus-pois';
+import { CLOSURES } from '@/data/closures';
 import { useTheme } from '@/hooks/use-theme';
 import { useEscape } from '@/hooks/use-escape';
 import { Fonts, Radius, Spacing, TOUCH_TARGET } from '@/constants/theme';
@@ -109,6 +111,7 @@ export function MapLegend() {
         />
       ))}
       <LegendRow color={theme.textSecondary} label="Parking lot / garage" />
+      {CLOSURES.length > 0 ? <LegendRow color={ROUTE_COLORS.closed} dashed label="Closed for construction" /> : null}
     </LegendBox>
   );
 }

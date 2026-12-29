@@ -73,7 +73,7 @@ export function RouteScreen({ target: wanted, title, indoorHref, backHref }: Rou
   const { currentTime } = useSchedule();
   const timeFormat = useTimeFormat();
   const userLocation = useUserLocation();
-  const { startPoint, start, destination, room, route, legs, directions, staffOnly, crowds, loading, missing, building } =
+  const { startPoint, start, destination, room, route, legs, directions, staffOnly, closure, crowds, loading, missing, building } =
     usePlaceRoute(target);
   const avoidCrowds = useAvoidCrowds();
   const [isStartSheetVisible, setIsStartSheetVisible] = useState(false);
@@ -240,11 +240,13 @@ export function RouteScreen({ target: wanted, title, indoorHref, backHref }: Rou
               ) : null}
               {missingRoom ? (
                 <ThemedText type="small" themeColor="textSecondary" style={styles.missingRoom}>
-                  {missing
-                    ? "The indoor map couldn't be downloaded, so this ends at the building. Check your connection and open this again."
-                    : unmappedFloor
-                      ? `${floorLabel(unmappedFloor)} isn't mapped yet, so the route to Room ${wantedRoom} ends at the building.`
-                      : `Room ${wantedRoom} is not on the indoor map yet, so this ends at the building.`}
+                  {closure
+                    ? `Room ${wantedRoom} can't be reached: that part of the building is closed for construction. This goes to the open part.`
+                    : missing
+                      ? "The indoor map couldn't be downloaded, so this ends at the building. Check your connection and open this again."
+                      : unmappedFloor
+                        ? `${floorLabel(unmappedFloor)} isn't mapped yet, so the route to Room ${wantedRoom} ends at the building.`
+                        : `Room ${wantedRoom} is not on the indoor map yet, so this ends at the building.`}
                 </ThemedText>
               ) : null}
             </>

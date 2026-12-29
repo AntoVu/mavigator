@@ -1,4 +1,5 @@
 import { POI_CATEGORY_COLORS } from '@/components/map/poi-marker';
+import { ROUTE_COLORS } from '@/constants/routing';
 import { Colors } from '@/constants/theme';
 
 /**
@@ -29,6 +30,7 @@ ${Object.keys(POI_CATEGORY_COLORS.light).map((category) => `.campus .${category}
 .campus .poi { fill: var(--own); fill-opacity: 0.22; stroke: var(--own); stroke-width: ${pixels('1.5')}; }
 .campus .muted .poi { --own: var(--faded); fill-opacity: 0.18; stroke-opacity: 0.6; stroke-width: ${pixels('1')}; }
 .campus .poi.end { fill: var(--end); fill-opacity: 0.45; stroke: var(--end); stroke-opacity: 1; stroke-width: ${pixels('3')}; }
+.campus .closed { fill: ${ROUTE_COLORS.closed}; fill-opacity: 0.16; stroke: ${ROUTE_COLORS.closed}; stroke-width: ${pixels('1.5')}; stroke-dasharray: ${pixels('5')} ${pixels('4')}; pointer-events: none; }
 .campus.names { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; will-change: transform; }
 .campus .m { text-anchor: middle; }
 .campus .m:not(.show) { display: none; }

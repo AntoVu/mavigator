@@ -8,6 +8,8 @@ export const ROUTE_COLORS = {
   destination: '#E5484D',
   /** A place busy right now (Avoid crowds): amber, a caution rather than a stop. */
   crowd: '#F59E0B',
+  /** An area closed for construction (src/data/closures.ts). */
+  closed: '#C2410C',
 } as const;
 
 /**

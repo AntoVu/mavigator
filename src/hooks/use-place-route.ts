@@ -6,6 +6,7 @@ import { CAMPUS_POIS } from '@/data/campus-pois';
 import { closestBuildingsWith, nearestAmenity, type AmenityId } from '@/routing/amenities';
 import { getCampusGraph, useCampusGraph } from '@/routing/campus-graph';
 import { activeCrowdZones, crowdCost, crowdedEdgeIds, crowdFactor, zonesOnRoute } from '@/routing/foot-traffic';
+import { closedPartOf } from '@/routing/closures';
 import { remainingDirections, routeDirections } from '@/routing/directions';
 import { followWalk, remainingLeg } from '@/routing/follow';
 import { insideRing } from '@/routing/geo';
@@ -71,9 +72,9 @@ export function usePlaceRoute(target: RouteTarget | null | undefined, from?: Sta
     const ends = { fromNodeId: start?.nodeId, fromPoiId, fromSidewalk: startPoint?.kind === 'currentLocation' };
     const nearest = amenity ? nearestAmenity(campusGraph, from, amenity, { ...ends, allowRestricted: staff }) : null;
     const destination = findBuilding(placeId ?? nearest?.poiId ?? '');
-    const room = nearest ?? (placeId && roomNumber ? findRoomNode(campusGraph, placeId, roomNumber) : null);
+    const wanted = nearest ?? (placeId && roomNumber ? findRoomNode(campusGraph, placeId, roomNumber) : null);
     const edgeCost = avoiding ? crowdCost(crowdedEdgeIds(campusGraph, busy), factor) : undefined;
-    const routeTo = (allowRestricted: boolean, cost?: typeof edgeCost) =>
+    const routeTo = (allowRestricted: boolean, cost?: typeof edgeCost, room = wanted) =>
       destination
         ? findRoute(campusGraph, from, room ? room.coordinate : destination.coordinate, {
             ...ends,
@@ -83,13 +84,18 @@ export function usePlaceRoute(target: RouteTarget | null | undefined, from?: Sta
             edgeCost: cost,
           })
         : null;
-    const route = routeTo(staff, edgeCost);
+    const toRoom = routeTo(staff, edgeCost);
+    // A room in a part of the building that is closed: the walk goes to the part that isn't.
+    const closure = !toRoom && wanted && destination ? closedPartOf(destination.id)?.closure : undefined;
+    const room = closure ? null : wanted;
+    const route = closure ? routeTo(staff, edgeCost, null) : toRoom;
     return {
       route,
       destination,
       room,
+      closure,
       legs: route && destination ? splitRoute(route, campusGraph, destination.id) : null,
-      direct: edgeCost ? routeTo(staff) : route,
+      direct: edgeCost ? routeTo(staff, undefined, room) : route,
       // No public way in, but a staff-only hallway reaches it. ponytail: a second search, only on failure.
       staffOnly: !staff && !route && !!room && !!routeTo(true),
     };
@@ -120,6 +126,8 @@ export function usePlaceRoute(target: RouteTarget | null | undefined, from?: Sta
   const destination = planned?.destination ?? findBuilding(placeId ?? '');
   const room = planned?.room ?? null;
   const staffOnly = planned?.staffOnly ?? false;
+  /** Why the walk stops at the building when its room is mapped: that part of it is closed. */
+  const closure = planned?.closure;
 
   // What is left of the walk: the outdoor line and distances shrink as it is walked, the indoor leg doesn't.
   const outdoorPlan = planned?.legs?.outdoor ?? null;
@@ -154,5 +162,5 @@ export function usePlaceRoute(target: RouteTarget | null | undefined, from?: Sta
     extraMeters: route && direct ? route.totalDistanceMeters - direct.totalDistanceMeters : 0,
   };
 
-  return { startPoint, start, destination, room, route, legs, directions, staffOnly, crowds, loading: !ready, missing, graph: campusGraph, building };
+  return { startPoint, start, destination, room, route, legs, directions, staffOnly, closure, crowds, loading: !ready, missing, graph: campusGraph, building };
 }

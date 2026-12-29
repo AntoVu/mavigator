@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 import { INDOOR_BUILDINGS } from '@/data/campus-indoor';
 import { WALKWAY_EDGES, WALKWAY_NODES } from '@/data/campus-walkways';
+import { openHallways, openPaths } from '@/routing/closures';
 import { buildGraph, extendGraph, type WalkGraph } from '@/routing/graph';
 import { createStore, useStore } from '@/state/create-store';
 import type { IndoorBuildingData } from '@/types/map';
@@ -30,7 +31,7 @@ const pending = new Map<string, Promise<void>>();
 
 /** Built the first time anything asks: showing the map doesn't need it. */
 let outdoors: WalkGraph | undefined;
-const outdoorGraph = () => (outdoors ??= buildGraph(WALKWAY_NODES, WALKWAY_EDGES));
+const outdoorGraph = () => (outdoors ??= buildGraph(WALKWAY_NODES, openPaths(WALKWAY_NODES, WALKWAY_EDGES)));
 
 /** Waits before trying a failed download again: campus Wi-Fi drops for a moment more often than for good. */
 const RETRY_MS = [400, 1500];
@@ -54,7 +55,7 @@ function loadOne(poiId: string, retry: boolean): Promise<void> {
     loading = download(poiId, retry).then(({ default: data }) => {
       const { buildings, failed } = indoorStore.get();
       indoorStore.set({
-        graph: extendGraph(getCampusGraph(), data.nodes, data.edges),
+        graph: extendGraph(getCampusGraph(), data.nodes, openHallways(poiId, data.nodes, data.edges)),
         buildings: new Map(buildings).set(poiId, data),
         failed: new Set([...failed].filter((id) => id !== poiId)),
       });

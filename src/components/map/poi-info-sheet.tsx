@@ -36,6 +36,7 @@ import { useEscape } from '@/hooks/use-escape';
 import { useTheme } from '@/hooks/use-theme';
 import { PANEL_WIDTH, useWideLayout } from '@/hooks/use-wide-layout';
 import { hasIndoorData, useCampusGraph } from '@/routing/campus-graph';
+import { closedPartOf } from '@/routing/closures';
 import { buildingFloors, floorLabel } from '@/routing/floors';
 import { findRoomNode } from '@/routing/rooms';
 import { showToast } from '@/state/feedback';
@@ -80,6 +81,7 @@ function PoiInfo({
   const { top } = useSafeAreaInsets();
   const hasInside = !outdoorOnly && hasIndoorData(poi.id);
   const aliasNames = buildingAliasNames(poi.id);
+  const closed = closedPartOf(poi.id)?.closure;
   const dragY = useSharedValue(0);
   const speed = useDragVelocity();
   const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateY: dragY.get() }] }));
@@ -279,6 +281,11 @@ function PoiInfo({
                   </ThemedText>
                 ) : null}
                 {!inside && poi.description ? <ThemedText type="small">{poi.description}</ThemedText> : null}
+                {!inside && closed ? (
+                  <ThemedText type="small">
+                    {closed.name}: closed. {closed.why}
+                  </ThemedText>
+                ) : null}
                 <View style={styles.actions}>
                   {hasInside ? (
                     <Segmented

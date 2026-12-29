@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
-import Svg, { G, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { G, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 
 import { BuildingFootprint } from '@/components/map/building-footprint';
 import { LotFootprint } from '@/components/map/lot-footprint';
@@ -13,8 +13,10 @@ import { streetLabels } from '@/components/map/street-labels';
 import { StreetLine } from '@/components/map/street-line';
 import type { usePanZoom } from '@/components/map/use-pan-zoom';
 import { CAMPUS_VIEWBOX } from '@/constants/campus';
+import { ROUTE_COLORS } from '@/constants/routing';
 import { isMotorcycleStall } from '@/constants/parking-permits';
 import { CAMPUS_LOTS } from '@/data/campus-lots';
+import { CLOSURES } from '@/data/closures';
 import { CAMPUS_STREETS } from '@/data/campus-streets';
 import { useTheme } from '@/hooks/use-theme';
 import type { CampusLot, PointOfInterest } from '@/types/map';
@@ -115,6 +117,19 @@ function MapBase({ pois, muted, getLotColor, isLotRestricted, endColor, unitPx, 
           />
         ))
       )}
+      {CLOSURES.map((closure) => (
+        <Polygon
+          key={closure.id}
+          pointerEvents="none"
+          points={projectPath(closure.area).map((p) => `${p.x},${p.y}`).join(' ')}
+          fill={ROUTE_COLORS.closed}
+          fillOpacity={0.16}
+          stroke={ROUTE_COLORS.closed}
+          strokeWidth={1.5 / unitPx}
+          strokeDasharray={[5 / unitPx, 4 / unitPx]}
+          strokeLinejoin="round"
+        />
+      ))}
       {/* Above the shapes (a lot can cover its street), below everything that matters more. */}
       {STREET_LABELS.map((label) => (
         <G key={label.key}>

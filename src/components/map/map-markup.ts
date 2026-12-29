@@ -4,6 +4,7 @@ import { wrapLabel } from '@/components/map/label-placement';
 import { CAMPUS_VIEWBOX } from '@/constants/campus';
 import { isMotorcycleStall } from '@/constants/parking-permits';
 import { CAMPUS_LOTS } from '@/data/campus-lots';
+import { CLOSURES } from '@/data/closures';
 import { CAMPUS_POIS } from '@/data/campus-pois';
 import { CAMPUS_STREETS } from '@/data/campus-streets';
 import type { Coordinate, PointOfInterest } from '@/types/map';
@@ -52,7 +53,7 @@ export function poiLines(poi: PointOfInterest): string[] {
   return poi.abbreviation && poi.footprints.length > 0 ? [poi.abbreviation] : wrapLabel(poi.name);
 }
 
-/** Streets, then lots, then buildings. */
+/** Streets, then lots, then buildings, then what is closed over them all. */
 function shapes(): string {
   const streets = CAMPUS_STREETS.filter((street) => street.path.length > 1).map((street) => pathData(street.path, false)).join('');
   const lots = CAMPUS_LOTS.map((lot) => {
@@ -63,7 +64,8 @@ function shapes(): string {
     const shape = outlines(poi.footprints);
     return shape ? `<path class="poi ${poi.category}" data-poi="${poi.id}" d="${shape}"/>` : '';
   });
-  return `<path class="roads" d="${streets}"/>${lots.join('')}${buildings.join('')}`;
+  const closed = CLOSURES.map((closure) => `<path class="closed" d="${pathData(closure.area, true)}"/>`);
+  return `<path class="roads" d="${streets}"/>${lots.join('')}${buildings.join('')}${closed.join('')}`;
 }
 
 /** The names a route is drawn over: lots (a motorcycle stall is only a dot) and streets. */
