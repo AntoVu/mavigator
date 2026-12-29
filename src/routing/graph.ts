@@ -43,7 +43,7 @@ export type GraphIndex = {
 export type WalkGraph = {
   nodeById: Map<string, MapNode>;
   edgeById: Map<string, MapEdge>;
-  /** A building's POI id -> its entrance node ids, so routes can end at a door. */
+  /** A building's POI id -> its entrance node ids, so routes can end at a door (or beside a building with none mapped). */
   entrancesByPoiId: Map<string, string[]>;
   index: GraphIndex;
   /** Edges with an end that isn't in the graph (yet): a door into a building not loaded. */
@@ -56,6 +56,9 @@ export type WalkGraph = {
  * needs to be generous enough to cover a dropped pin in the middle of a field.
  */
 export const DEFAULT_SNAP_METERS = 150;
+
+/** Across a parking lot costs this much more than along a path, so a sidewalk that is as short still wins. */
+export const LOT_COST = 1.1;
 
 const EMPTY: WalkGraph = {
   nodeById: new Map(),
@@ -124,7 +127,7 @@ export function extendGraph(graph: WalkGraph, nodes: MapNode[], edges: MapEdge[]
     nextStep[step] = -1;
     stepTo[step] = to;
     stepMeters[step] = edge.distanceMeters;
-    stepCost[step] = edge.costMeters ?? edge.distanceMeters;
+    stepCost[step] = edge.costMeters ?? edge.distanceMeters * (edge.area && !allNodes[from].level ? LOT_COST : 1);
     stepStaff[step] = rule === 'staff' ? 1 : 0;
     stepEdge[step] = edge;
     if (firstStep[from] === -1) firstStep[from] = step;
@@ -168,6 +171,18 @@ export function extendGraph(graph: WalkGraph, nodes: MapNode[], edges: MapEdge[]
     if (doors) doors.push(id);
     else entrancesByPoiId.set(entranceOf, [id]);
   }
+
+  // A building whose doors nobody mapped: the paths beside it stand in for them.
+  const doored = new Set(entrancesByPoiId.keys());
+  allNodes.forEach(({ beside, id }, i) => {
+    if (!beside || firstStep[i] === -1) return;
+    for (const poiId of beside) {
+      if (doored.has(poiId)) continue;
+      const spots = entrancesByPoiId.get(poiId);
+      if (spots) spots.push(id);
+      else entrancesByPoiId.set(poiId, [id]);
+    }
+  });
 
   return {
     nodeById,

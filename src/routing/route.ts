@@ -1,6 +1,7 @@
 import { shortestPath, type SearchOptions, type SearchStart } from '@/routing/dijkstra';
+import { isShut } from '@/routing/closures';
 import { etaMinutes, type TravelMode } from '@/routing/eta';
-import { distanceMeters } from '@/routing/geo';
+import { distanceMeters, metersPerDegreeLatitude, metersPerDegreeLongitude } from '@/routing/geo';
 import { edgeShape, snapToGraph, snapToSidewalk, stepAt, type WalkGraph } from '@/routing/graph';
 import type { Coordinate, MapEdge, MapNode, Route } from '@/types/map';
 
@@ -80,6 +81,61 @@ function startOnSidewalk(graph: WalkGraph, from: Coordinate, options: SearchOpti
   return { starts, lines, distanceMeters: snap.distanceMeters, edgeId: snap.edge.id };
 }
 
+/** How far a straight walk across a lot may leave the links it stands for: less than their spacing (tools/osm/join.ts). */
+const STRAIGHTEN_METERS = 7;
+
+/**
+ * Walks straight across open ground. A parking lot is crossed over a web of links from one row to the next;
+ * nobody walks that zigzag, so each stretch of them is pulled tight, in the drawn line and in the distance.
+ * Edits `line` and `lineNodes`; returns the meters saved.
+ */
+function straightenAcross(line: Coordinate[], lineNodes: (MapNode | undefined)[], open: boolean[], nodeIds: string[], graph: WalkGraph): number {
+  let saved = 0;
+  // From the end, so earlier places in `line` keep their numbers.
+  for (let last = open.length; last > 0; last--) {
+    if (!open[last - 1]) continue;
+    let first = last;
+    while (first > 0 && open[first - 1]) first--;
+    const from = lineNodes.indexOf(graph.nodeById.get(nodeIds[first]));
+    const to = lineNodes.lastIndexOf(graph.nodeById.get(nodeIds[last]));
+    const run = nodeIds.slice(first, last + 1);
+    last = first + 1;
+    if (from < 0 || to - from !== run.length - 1 || run.length < 3) continue;
+    const points = line.slice(from, to + 1);
+    const kept = pullTight(points);
+    const walked = (path: Coordinate[]) => path.slice(1).reduce((sum, p, i) => sum + distanceMeters(path[i], p), 0);
+    const tight = kept.map((i) => points[i]);
+    // Part of a lot can be fenced off: the links go around it, and so does the walk.
+    if (isShut(tight)) continue;
+    saved += walked(points) - walked(tight);
+    const nodes = kept.map((i) => lineNodes[from + i]);
+    line.splice(from, points.length, ...tight);
+    lineNodes.splice(from, points.length, ...nodes);
+  }
+  return saved;
+}
+
+/** Which points a line needs to stay within STRAIGHTEN_METERS of itself (Douglas-Peucker). */
+function pullTight(points: Coordinate[]): number[] {
+  const metersLat = metersPerDegreeLatitude();
+  const metersLng = metersPerDegreeLongitude(points[0].lat);
+  const flat = points.map((p) => ({ x: (p.lng - points[0].lng) * metersLng, y: (p.lat - points[0].lat) * metersLat }));
+  const keep = (first: number, last: number): number[] => {
+    const [a, b] = [flat[first], flat[last]];
+    const [dx, dy] = [b.x - a.x, b.y - a.y];
+    const length2 = dx * dx + dy * dy;
+    let worst = first;
+    let most = STRAIGHTEN_METERS;
+    for (let i = first + 1; i < last; i++) {
+      const t = length2 === 0 ? 0 : Math.max(0, Math.min(1, ((flat[i].x - a.x) * dx + (flat[i].y - a.y) * dy) / length2));
+      const off = Math.hypot(flat[i].x - a.x - t * dx, flat[i].y - a.y - t * dy);
+      if (off > most) [worst, most] = [i, off];
+    }
+    return worst === first ? [first] : [...keep(first, worst), ...keep(worst, last)];
+  };
+  return [...keep(0, points.length - 1), points.length - 1];
+}
+
 /**
  * Plans a walk between two coordinates.
  *
@@ -155,6 +211,11 @@ export function findRoute(
       )
     );
   }
+  const openGround = path.edgeIds.map((id, i) => {
+    const { area, path: bends } = graph.edgeById.get(id)!;
+    return !!area && !bends && !graph.nodeById.get(path.nodeIds[i])!.level && !graph.nodeById.get(path.nodeIds[i + 1])!.level;
+  });
+  const savedMeters = straightenAcross(line, lineNodes, openGround, path.nodeIds, graph);
   // A route that never leaves its first node still has that node.
   if (path.edgeIds.length === 0) {
     const only = graph.nodeById.get(path.nodeIds[0])!;
@@ -163,7 +224,7 @@ export function findRoute(
   if (!toDoors) append(to);
 
   const totalDistanceMeters =
-    start.distanceMeters + path.totalDistanceMeters + end.distanceMeters;
+    start.distanceMeters + path.totalDistanceMeters - savedMeters + end.distanceMeters;
 
   return {
     id: `route-${path.nodeIds[0]}-${path.nodeIds[path.nodeIds.length - 1]}`,

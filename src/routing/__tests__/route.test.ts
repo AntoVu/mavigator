@@ -147,3 +147,30 @@ describe('findRoute with building entrances', () => {
     expect(named.path.at(-1)).toEqual(BUILDING_CENTER);
   });
 });
+
+describe('across open ground', () => {
+  // A lot crossed over a web of links: up and down by 5 m every 20 m, 80 m end to end.
+  const LAT = 1 / 110_900;
+  const LNG = 1 / (111_320 * Math.cos((32.73 * Math.PI) / 180));
+  const spot = (x: number, y: number) => ({ lat: 32.73 + y * LAT, lng: -97.11 + x * LNG });
+  const zigzag = (up: number) => [0, 20, 40, 60, 80].map((x, i) => ({ id: `p${i}`, coordinate: spot(x, i % 2 ? up : 0) }));
+  const links = (nodes: ReturnType<typeof zigzag>, up: number, area?: true) =>
+    nodes.slice(1).map((node, i) => ({ id: `l${i}`, fromNodeId: nodes[i].id, toNodeId: node.id, distanceMeters: Math.hypot(20, up), walkable: true, ...(area && { area }) }));
+  const plan = (up: number, area?: true) => {
+    const nodes = zigzag(up);
+    return findRoute(buildGraph(nodes, links(nodes, up, area)), nodes[0].coordinate, nodes[4].coordinate, { fromNodeId: 'p0', toNodeId: 'p4' })!;
+  };
+
+  it('is walked and measured straight', () => {
+    const route = plan(5, true);
+    expect(route.path).toHaveLength(2);
+    expect(route.pathNodes.map((node) => node?.id)).toEqual(['p0', 'p4']);
+    expect(route.totalDistanceMeters).toBeCloseTo(80, 0);
+    expect(route.nodeIds).toHaveLength(5);
+  });
+
+  it('keeps a real bend, and every bend of an ordinary path', () => {
+    expect(plan(12, true).path).toHaveLength(5);
+    expect(plan(5).path).toHaveLength(5);
+  });
+});
