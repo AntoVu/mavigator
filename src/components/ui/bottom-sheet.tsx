@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -14,13 +14,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { DISMISS_SPRING, flickCloses, rubberband, SNAP_BACK_SPRING, useDragVelocity } from '@/components/ui/drag-physics';
-import { Icon } from '@/components/ui/icon';
+import { IconButton } from '@/components/ui/button';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
+import { useEscape } from '@/hooks/use-escape';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
-import { HOVER_FILL } from '@/components/ui/ripple';
 
 const AnimatedSafeArea = Animated.createAnimatedComponent(SafeAreaView);
 
@@ -61,6 +60,16 @@ function OpenSheet({ title, onClose, children }: BottomSheetProps) {
       show.remove();
       hide.remove();
     };
+  }, []);
+
+  useEscape(true, onClose);
+  // Web: a keyboard or screen reader starts inside the sheet, and goes back to the button that opened it.
+  const sheet = useRef<View>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const opener = document.activeElement as HTMLElement | null;
+    (sheet.current as unknown as HTMLElement | null)?.focus({ preventScroll: true });
+    return () => opener?.focus({ preventScroll: true });
   }, []);
 
   // Dragging the top follows the finger down (resisting upward); a flick is judged by where it
@@ -106,21 +115,21 @@ function OpenSheet({ title, onClose, children }: BottomSheetProps) {
         style={[styles.sheetContainer, wide && styles.dialogContainer]}
         edges={['bottom']}>
         <Animated.View style={[styles.dragged, dragStyle]} onLayout={(e) => height.set(e.nativeEvent.layout.height)}>
-          <ThemedView type="background" style={[styles.sheet, wide && styles.dialog]}>
+          <View
+            ref={sheet}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal
+            accessibilityLabel={title}
+            style={[styles.sheet, wide && styles.dialog, { backgroundColor: theme.background }]}>
             <GestureDetector gesture={drag}>
               <View>
-                {wide ? null : <View style={[styles.handle, { backgroundColor: theme.textSecondary }]} />}
+                {wide ? null : <View testID="sheet-handle" style={[styles.handle, { backgroundColor: theme.textSecondary }]} />}
                 <View style={styles.header}>
-                  <ThemedText type="subtitle">{title}</ThemedText>
-                  <Pressable
-                    {...HOVER_FILL}
-                    accessibilityRole="button"
-                    accessibilityLabel="Close"
-                    hitSlop={12}
-                    style={styles.closeButton}
-                    onPress={onClose}>
-                    <Icon name="close" color={theme.textSecondary} size={22} />
-                  </Pressable>
+                  <ThemedText type="heading" accessibilityRole="header" numberOfLines={1} style={styles.title}>
+                    {title}
+                  </ThemedText>
+                  <IconButton icon="close" label="Close" kind="filled" size={32} onPress={onClose} />
                 </View>
               </View>
             </GestureDetector>
@@ -135,7 +144,7 @@ function OpenSheet({ title, onClose, children }: BottomSheetProps) {
               ]}>
               {children}
             </ScrollView>
-          </ThemedView>
+          </View>
         </Animated.View>
       </AnimatedSafeArea>
     </Animated.View>
@@ -151,7 +160,7 @@ const styles = StyleSheet.create({
   overlayWide: { justifyContent: 'center', alignItems: 'center' },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
   },
   sheetContainer: {
     width: '100%',
@@ -159,40 +168,28 @@ const styles = StyleSheet.create({
   },
   // Wide window: a dialog in the middle instead of a sheet along the bottom.
   dialogContainer: { maxWidth: 560, maxHeight: '85%' },
-  dialog: { borderRadius: 20 },
+  dialog: { borderRadius: Radius.panel, paddingTop: Spacing.three },
   dragged: { maxHeight: '100%' },
   // The grabber: says the sheet can be dragged.
   handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, opacity: 0.4, marginBottom: Spacing.two },
   sheet: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: Radius.panel,
+    borderTopRightRadius: Radius.panel,
     paddingTop: Spacing.two,
     maxHeight: '100%',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 8,
+    boxShadow: '0 -2px 24px rgba(0, 0, 0, 0.18)',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.four,
+    gap: Spacing.three,
+    minHeight: 40,
+    paddingHorizontal: Spacing.three + 4,
     paddingBottom: Spacing.two,
   },
-  // 40 px and a larger ✕: the old 28 px one was hard to hit. Negative margin keeps the header's height.
-  closeButton: {
-    borderRadius: 20,
-    minWidth: 40,
-    minHeight: 40,
-    marginVertical: -Spacing.one - 2,
-    marginRight: -Spacing.two,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  title: { flex: 1 },
   scrollContent: {
-    paddingHorizontal: Spacing.four,
+    paddingHorizontal: Spacing.three,
     paddingTop: Spacing.two,
   },
 });

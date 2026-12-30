@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { PARKING_CROWDING_LABELS, PARKING_ESTIMATE_COLORS } from '@/constants/parking-crowding';
 import { permitFromChoice } from '@/constants/parking-permits';
-import { Spacing } from '@/constants/theme';
+import { withOpacity } from '@/constants/schedule';
+import { Radius, Spacing } from '@/constants/theme';
 import { parseTimeString, useSchedule } from '@/context/schedule-context';
 import { findBuilding } from '@/data/buildings';
 import { CAMPUS_LOTS } from '@/data/campus-lots';
@@ -76,32 +77,31 @@ export function LotRow({
       onPress={onPress}
       style={[
         styles.lotRow,
-        { backgroundColor: selected ? theme.backgroundSelected : 'transparent' },
+        { backgroundColor: selected ? withOpacity(theme.primary, 0.12) : 'transparent' },
       ]}>
+      <View style={[styles.crowdingDot, { backgroundColor: PARKING_ESTIMATE_COLORS[recommendation.crowding] }]} />
       <View style={styles.lotInfo}>
-        <ThemedText
-          type={best ? 'smallBold' : 'small'}
-          style={styles.lotName}
-          numberOfLines={1}
-          accessibilityLabel={best ? `Best: ${recommendation.lot.label}` : undefined}>
-          {best ? '★ ' : ''}
-          {recommendation.lot.label}
+        <View style={styles.lotName}>
+          <ThemedText type="label" numberOfLines={1} style={styles.shrink}>
+            {recommendation.lot.label}
+          </ThemedText>
+          {best ? (
+            <View style={[styles.best, { backgroundColor: withOpacity(theme.primary, 0.12) }]}>
+              <ThemedText type="caption" themeColor="primary">
+                Best
+              </ThemedText>
+            </View>
+          ) : null}
+        </View>
+        <ThemedText type="small" themeColor="textSecondary">
+          {PARKING_CROWDING_LABELS[recommendation.crowding]}
         </ThemedText>
       </View>
       <View style={styles.walkInfo}>
-        <ThemedText type="smallBold">
-          {formatDuration(recommendation.walkMinutes)} walk
-        </ThemedText>
-
+        <ThemedText type="smallBold">{formatDuration(recommendation.walkMinutes)} walk</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           {formatDistance(recommendation.walkMeters, unit)}
         </ThemedText>
-        <View style={styles.crowding}>
-          <View style={[styles.crowdingDot, { backgroundColor: PARKING_ESTIMATE_COLORS[recommendation.crowding] }]} />
-          <ThemedText type="small" themeColor="textSecondary">
-            {PARKING_CROWDING_LABELS[recommendation.crowding]}
-          </ThemedText>
-        </View>
       </View>
     </Pressable>
   );
@@ -132,11 +132,11 @@ function noteFor({
   destination: unknown;
   recommendations: LotRecommendation[];
 }): string | null {
-  if (!permit) return 'Choose your parking pass to see where you can park.';
+  if (!permit) return 'Choose your parking permit to see where you can park.';
   if (!target && !nextClass) return 'No class left today. Tap a building to park for it.';
   if (!destination) return 'That class is in a building that is not on the map.';
   if (recommendations.length === 0) {
-    return `No lot your pass covers is reachable on foot from ${target ? 'there' : 'that class'}.`;
+    return `No lot your permit covers is reachable on foot from ${target ? 'there' : 'that class'}.`;
   }
   return null;
 }
@@ -160,19 +160,16 @@ const styles = StyleSheet.create({
   lotRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.two,
-    borderRadius: 8,
+    gap: Spacing.three - 4,
+    minHeight: 60,
+    padding: Spacing.two,
+    borderRadius: Radius.control,
   },
-  lotName: { flex: 1 },
-  lotInfo: {
-    flex: 1,
-  },
-  walkInfo: {
-    alignItems: 'flex-end',
-  },
-  crowding: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  crowdingDot: { width: 8, height: 8, borderRadius: 4 },
+  lotInfo: { flex: 1, minWidth: 0 },
+  lotName: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  shrink: { flexShrink: 1 },
+  best: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.half, borderRadius: Radius.pill },
+  walkInfo: { alignItems: 'flex-end' },
+  // As the map colors the lot.
+  crowdingDot: { width: 12, height: 12, borderRadius: 6 },
 });

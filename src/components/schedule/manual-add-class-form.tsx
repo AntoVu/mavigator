@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { BuildingPickerField } from '@/components/schedule/building-picker-field';
 import { DayPicker } from '@/components/schedule/day-picker';
 import { TimePickerField } from '@/components/settings/time-picker-field';
 import { ThemedText } from '@/components/themed-text';
-import { confirmAction, showAlert } from '@/components/ui/alert';
+import { Field, TextField } from '@/components/schedule/field';
+import { confirmAction } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { Spacing } from '@/constants/theme';
 import {
   findOverlap,
@@ -15,12 +17,10 @@ import {
   type AddClassInput,
 } from '@/context/schedule-context';
 import { findBuilding } from '@/data/buildings';
-import { useTheme } from '@/hooks/use-theme';
 import type { ScheduleClass } from '@/types/schedule';
 import { getCampusGraph, hasIndoorData, indoorBuilding, loadIndoor } from '@/routing/campus-graph';
 import { unmappedFloorOf } from '@/routing/floors';
 import { findRoomNode } from '@/routing/rooms';
-import { RIPPLE } from '@/components/ui/ripple';
 
 const PROBLEM_MESSAGES = {
   missingFields: 'Please fill in all fields.',
@@ -64,6 +64,7 @@ async function confirmUnusual(input: AddClassInput, existing: Parameters<typeof 
     )
   );
 }
+
 export type ManualAddClassFormProps = {
   /** A class to change instead of adding a new one: the form starts filled in and saves over it. */
   editing?: ScheduleClass;
@@ -78,7 +79,6 @@ export function ManualAddClassForm({
   onCancel,
   showCancelButton = false,
 }: ManualAddClassFormProps) {
-  const theme = useTheme();
   const { addClass, updateClass, classes } = useSchedule();
 
   const [courseName, setCourseName] = useState(editing?.courseName ?? '');
@@ -88,6 +88,7 @@ export function ManualAddClassForm({
   const [startTime, setStartTime] = useState(editing?.startTime ?? '');
   const [endTime, setEndTime] = useState(editing?.endTime ?? '');
   const [days, setDays] = useState<number[]>(editing?.days ?? []);
+  const [problem, setProblem] = useState<ReturnType<typeof validateClassInput>>(null);
   const submitLabel = editing ? 'Save Changes' : 'Add Class';
 
   // The overlap check is awaited, so a quick second tap would otherwise add the class twice.
@@ -104,11 +105,9 @@ export function ManualAddClassForm({
 
   async function submit() {
     const input = { courseName, courseCode, buildingId, roomNumber, startTime, endTime, days };
-    const problem = validateClassInput(input, (id) => findBuilding(id) !== undefined);
-    if (problem) {
-      showAlert('Check the class details', PROBLEM_MESSAGES[problem]);
-      return;
-    }
+    const wrong = validateClassInput(input, (id) => findBuilding(id) !== undefined);
+    setProblem(wrong);
+    if (wrong) return;
     // A class never overlaps itself.
     const others = editing ? classes.filter((item) => item.id !== editing.id) : classes;
     if (!(await confirmUnusual(input, others))) return;
@@ -132,68 +131,34 @@ export function ManualAddClassForm({
   }
 
   return (
-    <View style={styles.formContainer}>
-      <ThemedText type="smallBold">Class Name</ThemedText>
-      <TextInput
-        style={[
-          styles.input,
-          {
-            color: theme.text,
-            backgroundColor: theme.backgroundElement,
-          },
-        ]}
-        placeholder="Operating Systems"
-        placeholderTextColor={theme.textSecondary}
-        value={courseName}
-        onChangeText={setCourseName}
-        // Off everywhere: iOS offers contact names to any field labeled "Name".
-        autoComplete="off"
-        accessibilityLabel="Class Name"
-      />
-
-      <ThemedText type="smallBold">Class Code</ThemedText>
-      <TextInput
-        style={[
-          styles.input,
-          {
-            color: theme.text,
-            backgroundColor: theme.backgroundElement,
-          },
-        ]}
-        placeholder="CSE 3320"
-        placeholderTextColor={theme.textSecondary}
-        value={courseCode}
-        onChangeText={setCourseCode}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        autoComplete="off"
-        accessibilityLabel="Class Code"
-      />
-
-      <ThemedText type="smallBold">Building</ThemedText>
-      <BuildingPickerField value={buildingId} onChange={setBuildingId} />
-
-      <ThemedText type="smallBold">Room Number</ThemedText>
-      <TextInput
-        style={[
-          styles.input,
-          {
-            color: theme.text,
-            backgroundColor: theme.backgroundElement,
-          },
-        ]}
-        placeholder="129"
-        placeholderTextColor={theme.textSecondary}
-        value={roomNumber}
-        onChangeText={setRoomNumber}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        autoComplete="off"
-        accessibilityLabel="Room Number"
-      />
-
-      <ThemedText type="smallBold">Days</ThemedText>
-      <View style={styles.days}>
+    <View style={styles.form}>
+      <Field label="Class name">
+        <TextField placeholder="Operating Systems" value={courseName} onChangeText={setCourseName} accessibilityLabel="Class Name" />
+      </Field>
+      <Field label="Class code">
+        <TextField
+          placeholder="CSE 3320"
+          value={courseCode}
+          onChangeText={setCourseCode}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          accessibilityLabel="Class Code"
+        />
+      </Field>
+      <Field label="Building">
+        <BuildingPickerField value={buildingId} onChange={setBuildingId} />
+      </Field>
+      <Field label="Room">
+        <TextField
+          placeholder="129"
+          value={roomNumber}
+          onChangeText={setRoomNumber}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          accessibilityLabel="Room Number"
+        />
+      </Field>
+      <Field label="Days">
         <DayPicker
           label="Days"
           selected={days}
@@ -201,79 +166,40 @@ export function ManualAddClassForm({
             setDays((current) => (current.includes(day) ? current.filter((d) => d !== day) : [...current, day]))
           }
         />
+      </Field>
+      <View style={styles.pair}>
+        <Field label="Starts" style={styles.half}>
+          <TimePickerField label="Start Time" value={startTime} onChange={setStartTime} placeholder="10:00 AM" />
+        </Field>
+        <Field label="Ends" style={styles.half}>
+          <TimePickerField
+            label="End Time"
+            value={endTime}
+            onChange={setEndTime}
+            placeholder="10:50 AM"
+            defaultTime={startTime || undefined}
+          />
+        </Field>
       </View>
 
-      <ThemedText type="smallBold">Start Time</ThemedText>
-      <TimePickerField
-        label="Start Time"
-        value={startTime}
-        onChange={setStartTime}
-        placeholder="10:00 AM"
-      />
+      {/* What is missing, by the button that was just pressed; it goes once the form is sent again. */}
+      {problem ? (
+        <ThemedText type="small" themeColor="danger" accessibilityRole="alert" style={styles.problem}>
+          {PROBLEM_MESSAGES[problem]}
+        </ThemedText>
+      ) : null}
 
-      <ThemedText type="smallBold">End Time</ThemedText>
-      <TimePickerField
-        label="End Time"
-        value={endTime}
-        onChange={setEndTime}
-        placeholder="10:50 AM"
-        defaultTime={startTime || undefined}
-      />
-
-      <Pressable
-        {...RIPPLE}
-        accessibilityRole="button"
-        accessibilityLabel={submitLabel}
-        style={[styles.addButton, { backgroundColor: theme.primary }]}
-        onPress={() => void handleSubmit()}>
-        <ThemedText style={[styles.addButtonText, { color: theme.onPrimary }]}>{submitLabel}</ThemedText>
-      </Pressable>
-
-      {showCancelButton && onCancel && (
-        <Pressable
-          {...RIPPLE}
-          accessibilityRole="button"
-          accessibilityLabel="Cancel"
-          style={[styles.cancelButton, { backgroundColor: theme.backgroundElement }]}
-          onPress={onCancel}>
-          <ThemedText type="smallBold" themeColor="textSecondary">
-            Cancel
-          </ThemedText>
-        </Pressable>
-      )}
+      <View style={styles.pair}>
+        {showCancelButton && onCancel ? <Button kind="secondary" label="Cancel" onPress={onCancel} style={styles.half} /> : null}
+        <Button label={submitLabel} onPress={() => void handleSubmit()} style={styles.half} />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  formContainer: {
-    width: '100%',
-    gap: Spacing.half,
-  },
-  days: {
-    marginBottom: Spacing.two,
-  },
-  input: {
-    borderRadius: 10,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: 12,
-    fontSize: 16,
-    marginBottom: Spacing.two,
-  },
-  addButton: {
-    borderRadius: 10,
-    paddingVertical: 14,
-    alignItems: 'center',
-    marginTop: Spacing.two,
-  },
-  addButtonText: {
-    fontWeight: '700',
-    fontSize: 16,
-  },
-  cancelButton: {
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginTop: Spacing.one,
-  },
+  form: { width: '100%', gap: Spacing.three },
+  pair: { flexDirection: 'row', gap: Spacing.three - 4 },
+  half: { flexGrow: 1, flexBasis: 0, minWidth: 0 },
+  problem: { textAlign: 'center' },
 });

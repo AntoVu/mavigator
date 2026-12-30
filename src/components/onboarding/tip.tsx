@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'rea
 
 import { overlaySurface } from '@/components/map/map-legend';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { dismissTip, useShowTip, type TipId } from '@/state/onboarding';
 import { HOVER_TEXT } from '@/components/ui/ripple';
@@ -36,10 +36,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.three,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: 14,
-    borderLeftWidth: 4,
-    borderLeftColor: '#F58025',
+    paddingVertical: Spacing.three - 4,
+    borderRadius: Radius.card,
   },
   text: { flex: 1 },
 });

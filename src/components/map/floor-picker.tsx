@@ -34,8 +34,9 @@ export function FloorPicker({ levels, selected, onSelect, style }: FloorPickerPr
             key={level}
             accessibilityRole="radio"
             accessibilityLabel={level === 'B' ? 'Basement' : `Floor ${level}`}
-            accessibilityState={{ selected: isSelected }}
+            aria-checked={isSelected}
             onPress={() => onSelect(level)}
+            hitSlop={{ left: 6, right: 6 }}
             style={[styles.button, isSelected && { backgroundColor: theme.primary }]}>
             <ThemedText type="smallBold" style={isSelected ? { color: theme.onPrimary } : undefined}>
               {level}
@@ -52,9 +53,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: Spacing.two,
     right: Spacing.two,
-    borderRadius: 20,
-    padding: 2,
+    borderRadius: 22,
+    padding: 3,
     gap: 2,
   },
-  button: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  button: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
 });

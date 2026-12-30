@@ -1,6 +1,8 @@
 import { ScrollViewStyleReset } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
 
+import { boot, bootConfig } from '@/components/map/map-boot';
+import { mapStyle } from '@/components/map/map-style';
 import { Colors } from '@/constants/theme';
 
 // The page every web route is rendered into (web only; native never uses it). Mavigator ships
@@ -35,7 +37,7 @@ export default function Root({ children }: PropsWithChildren) {
             the pre-rendered page paints in it rather than swapping fonts once the app loads. */}
         <link rel="preload" href={`${base}/fonts/inter-latin-var.woff2`} as="font" type="font/woff2" crossOrigin="" />
         <ScrollViewStyleReset />
-        <style dangerouslySetInnerHTML={{ __html: pageStyle + splashStyle }} />
+        <style dangerouslySetInnerHTML={{ __html: pageStyle + mapStyle + splashStyle }} />
         {/* The Settings theme, before the first frame, so the splash isn't the wrong color. */}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
@@ -44,6 +46,8 @@ export default function Root({ children }: PropsWithChildren) {
         <div id="splash" aria-hidden="true" dangerouslySetInnerHTML={{ __html: splashMarkup }} />
         <script dangerouslySetInnerHTML={{ __html: splashScript }} />
         {children}
+        {/* After the map in the page, so it is there to line up. */}
+        <script dangerouslySetInnerHTML={{ __html: bootScript }} />
       </body>
     </html>
   );
@@ -63,6 +67,17 @@ export default function Root({ children }: PropsWithChildren) {
 // body::before: a dark fade behind the status bar so its white clock stays readable on light
 // screens. Its height is the top safe-area inset, so it only appears in the Home Screen app.
 const pageStyle = `
+/* Fonts.web in constants/theme.ts. Here rather than in a stylesheet of its own, which held up the first paint
+   for a trip to the server. */
+:root {
+  --font-display:
+    Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji, Segoe UI Emoji,
+    Segoe UI Symbol, Noto Color Emoji;
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace;
+  --font-rounded: 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', Meiryo, 'MS PGothic', sans-serif;
+  --font-serif: Georgia, 'Times New Roman', serif;
+}
 @font-face {
   font-family: 'Inter';
   font-style: normal;
@@ -79,8 +94,8 @@ const pageStyle = `
   src: url(${base}/fonts/inter-greek-var.woff2) format('woff2');
   unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
 }
-/* Map labels: react-native-svg text has no font (browsers fell back to a serif). paint-order puts a
-   label's halo (label-halo.ts) under its letters. */
+/* Map labels: SVG text has no font of its own (browsers fell back to a serif). paint-order puts a
+   label's halo (map-style.ts) under its letters. */
 svg text { font-family: var(--font-display); paint-order: stroke; }
 html, body {
   overscroll-behavior: none;
@@ -90,10 +105,22 @@ html, body {
 /* react-native-web gives text fields the system font; they take the app's (ThemedText has it). */
 input, textarea { font-family: var(--font-display) !important; }
 input:focus, textarea:focus { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
+/* A field inside a pill (search): the pill gets the ring, not the box inside it. */
+[data-field] input:focus { box-shadow: none; }
+[data-field]:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
 :root { --focus: ${Colors.light.primary}; }
 :root[data-theme='dark'] { --focus: ${Colors.dark.primary}; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) { --focus: ${Colors.dark.primary}; } }
-[tabindex]:focus:not(:focus-visible) { outline: none; }
+[tabindex]:focus:not(:focus-visible), [tabindex='-1']:focus { outline: none; }
+/* For keyboards: one ring everywhere, in the app's color, drawn inside so a card's rounded edge can't cut it off. */
+[tabindex]:not([tabindex='-1']):focus-visible, a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* Buttons and rows aren't text: a long press or a double-click shouldn't select their words. */
+button, [role='button'], [role='tab'], [role='radio'], [role='switch'], [role='checkbox'] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+body { text-wrap: pretty; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+/* A mouse gets a thin scrollbar in the app's grays, not the system's wide one over a panel. */
+@media (hover: hover) and (pointer: fine) { * { scrollbar-width: thin; scrollbar-color: rgba(128, 134, 145, 0.45) transparent; } }
+/* A switch's knob or a segment's thumb moving to its new place (ripple.ts, EASE_CHANGE). */
+[data-ease] { transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.25, 1), background-color 0.15s ease-out; }
 @supports (height: 100dvh) {
   html, body, #root { height: var(--app-height, 100dvh); }
 }
@@ -111,6 +138,10 @@ body::before {
 @media (prefers-color-scheme: dark) {
   html, body { background-color: ${Colors.dark.backgroundElement}; }
 }
+/* The page is built in the light theme. In the dark one its map is right from the start (map-style.ts), but
+   the chips and bars over it wait for the app (_layout.tsx takes data-waiting off) rather than flash white. */
+:root[data-waiting] #root { visibility: hidden; }
+:root[data-waiting] [data-campus='frame'] { visibility: visible; }
 /* Press feedback for action buttons (marked data-ripple, components/ui/ripple.ts): pressed, the
    button sinks a little and darkens all at once; released, it springs back and the shade fades. The
    press is instant so even a quick tap shows it; the release carries the motion. */
@@ -143,6 +174,7 @@ body::before {
 [data-ripple]:not([aria-disabled='true']):active::after { background: var(--press); opacity: 1; transition: none; }
 @media (prefers-reduced-motion: reduce) {
   [data-ripple], [data-ripple]:active { transform: none; transition: none; }
+  [data-ease] { transition: none; }
 }`;
 
 /*
@@ -152,9 +184,9 @@ body::before {
  * smooth while the app's code downloads and starts.
  *
  * The pin fills the screen, shrinks and slides left, then "Mavigator" slides out from behind it.
- * _layout.tsx calls window.__hideSplash() once the app is up: it waits for the logo to finish,
- * then fades. Still loading after that, a spinner shows under the logo. Reduce Motion skips the
- * movement. Light: white with black text; dark: the map's dark gray with white text.
+ * _layout.tsx calls window.__hideSplash() as soon as the app is up, finished or not: nobody waits for a
+ * logo. Pages with a map never show it at all (bootScript). Still loading after the logo, a spinner shows
+ * under it. Reduce Motion skips the movement. Light: white with black text; dark: the map's dark gray with white text.
  */
 const SPLASH_DARK = Colors.dark.backgroundElement;
 // The pin from assets/images/icon-transparent.svg, its viewBox cut to the pin (40 x 64 px here).
@@ -214,6 +246,7 @@ const themeScript = `document.addEventListener('touchstart', function () {}, { p
 try {
   var theme = JSON.parse(localStorage.getItem('themePreference') || 'null');
   if (theme === 'dark' || theme === 'light') document.documentElement.setAttribute('data-theme', theme);
+  if (theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.setAttribute('data-waiting', '');
 } catch (e) {}
 // iPhone Home Screen app: it always fills the screen, so size the app from the screen rather than the
 // viewport iOS reports at launch (a status bar short). Only when the window is the screen's full width
@@ -231,20 +264,42 @@ if (navigator.standalone) {
   window.addEventListener('resize', fitScreen);
 }`;
 
+/*
+ * Shows the pre-rendered map (map-boot.ts) at once instead of the loading screen. Not on a wide window,
+ * whose layout only the app knows. A tap made before the app is listening is kept and repeated once it is
+ * (window.__ready, called by _layout.tsx), so the first tap always counts.
+ */
+const bootScript = `(function () {
+  var shown = false;
+  try { shown = innerWidth < 900 && (${boot.toString()})(${JSON.stringify(bootConfig())}); } catch (e) {}
+  if (shown) window.__hideSplash(true);
+  else window.__centerSplash();
+  var early = null;
+  var keep = function (event) { early = { x: event.clientX, y: event.clientY, at: Date.now() }; };
+  if (shown) document.addEventListener('click', keep, true);
+  window.__ready = function () {
+    window.__ready = function () {};
+    document.removeEventListener('click', keep, true);
+    if (!early || Date.now() - early.at > 4000) return;
+    var target = document.elementFromPoint(early.x, early.y);
+    if (target) target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: early.x, clientY: early.y }));
+  };
+})();`;
+
 // Measures the word so the finished logo is centered, and defines the hide _layout.tsx calls.
 const splashScript = `(function () {
   var splash = document.getElementById('splash');
   if (!splash) return;
-  var word = splash.querySelector('.splash-word').offsetWidth;
-  splash.style.setProperty('--splash-word', word + 'px');
-  splash.style.setProperty('--splash-shift', (word - 20) / 2 + 'px');
-  var shown = Date.now();
-  var LOGO_MS = 1500;
-  window.__hideSplash = function () {
+  // Only when the logo will be seen: measuring lays out the whole page.
+  window.__centerSplash = function () {
+    var word = splash.querySelector('.splash-word').offsetWidth;
+    splash.style.setProperty('--splash-word', word + 'px');
+    splash.style.setProperty('--splash-shift', (word - 20) / 2 + 'px');
+  };
+  window.__hideSplash = function (now) {
     window.__hideSplash = function () {};
-    setTimeout(function () {
-      splash.classList.add('splash-out');
-      setTimeout(function () { splash.remove(); }, 350);
-    }, Math.max(0, LOGO_MS - (Date.now() - shown)));
+    if (now) return splash.remove();
+    splash.classList.add('splash-out');
+    setTimeout(function () { splash.remove(); }, 350);
   };
 })();`;

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 
 import { fromInputTime, TIME_STEP_MINUTES, toInputTime } from '@/components/settings/time-format';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -36,17 +36,16 @@ export function TimePickerField({ label, value, onChange }: TimePickerFieldProps
       width: '100%',
       minWidth: 0,
       maxWidth: '100%',
-      minHeight: 46,
+      minHeight: 48,
       WebkitAppearance: 'none',
       appearance: 'none',
-      border: 'none',
-      borderRadius: 10,
-      padding: `12px ${Spacing.three}px`,
+      border: `1px solid ${theme.border}`,
+      borderRadius: Radius.control,
+      padding: `10px ${Spacing.three - 2}px`,
       fontSize: 16, // 16px or more stops iOS Safari zooming the page on focus.
       fontFamily: 'inherit',
-      marginBottom: Spacing.two,
       color: theme.text,
-      backgroundColor: theme.backgroundElement,
+      backgroundColor: theme.card,
       colorScheme: colorScheme === 'dark' ? 'dark' : 'light',
     },
   });

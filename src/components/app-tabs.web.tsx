@@ -13,6 +13,7 @@ import Svg, { Circle, Path, Polygon } from 'react-native-svg';
 import { TabIcon, type TabIconName } from '@/components/tab-icons';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { withOpacity } from '@/constants/schedule';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
@@ -61,7 +62,8 @@ function TabButton({
       style={({ hovered }: { hovered?: boolean }) => [
         styles.tabButton,
         wide ? styles.railButton : styles.barButton,
-        wide && (isFocused || hovered) && { backgroundColor: theme.backgroundSelected },
+        wide && hovered && !isFocused && { backgroundColor: theme.backgroundElement },
+        wide && isFocused && { backgroundColor: withOpacity(theme.primary, 0.12) },
       ]}>
       <View style={styles.tabIcon}>
         <TabIcon name={icon} color={isFocused ? theme.primary : theme.textSecondary} />
@@ -69,7 +71,7 @@ function TabButton({
       <ThemedText
         type="small"
         themeColor={isFocused ? 'primary' : 'textSecondary'}
-        style={[styles.tabLabel, isFocused && styles.tabLabelFocused]}>
+        style={styles.tabLabel}>
         {children}
       </ThemedText>
     </Pressable>
@@ -163,6 +165,6 @@ const styles = StyleSheet.create({
   tabIcon: {
     marginBottom: Spacing.half,
   },
-  tabLabel: { fontSize: 12, lineHeight: 16, fontWeight: 500 },
-  tabLabelFocused: { fontWeight: 600 },
+  // One weight, focused or not: the color says which, and the words don't change width.
+  tabLabel: { fontSize: 12, lineHeight: 16, fontWeight: 600 },
 });

@@ -2,10 +2,13 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { Icon } from '@/components/ui/icon';
 import { OptionRow } from '@/components/ui/option-row';
-import { Spacing } from '@/constants/theme';
+import { FIELD } from '@/components/schedule/field';
+import { Radius, Spacing } from '@/constants/theme';
 import { classBuildingOptions, searchBuildings } from '@/data/buildings';
 import { useTheme } from '@/hooks/use-theme';
+import { useWideLayout } from '@/hooks/use-wide-layout';
 import { HOVER_FILL } from '@/components/ui/ripple';
 
 type BuildingPickerFieldProps = {
@@ -27,6 +30,8 @@ const LIST_MAX_HEIGHT = 320;
  */
 export function BuildingPickerField({ value, onChange }: BuildingPickerFieldProps) {
   const theme = useTheme();
+  // A mouse and keyboard go straight to typing; on a phone that would throw the keyboard over the list.
+  const wide = useWideLayout();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
 
@@ -46,7 +51,7 @@ export function BuildingPickerField({ value, onChange }: BuildingPickerFieldProp
         accessibilityLabel="Building"
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen((wasOpen) => !wasOpen)}
-        style={[styles.field, { backgroundColor: theme.backgroundElement }]}>
+        style={[styles.field, { backgroundColor: theme.card, borderColor: open ? theme.primary : theme.border }]}>
         <ThemedText
           style={styles.fieldText}
           themeColor={selected ? 'text' : 'textSecondary'}
@@ -55,11 +60,13 @@ export function BuildingPickerField({ value, onChange }: BuildingPickerFieldProp
             ? `${selected.name}${selected.abbreviation ? ` (${selected.abbreviation})` : ''}`
             : 'Select a building'}
         </ThemedText>
+        <Icon name="chevronDown" color={theme.textSecondary} size={18} />
       </Pressable>
 
       {open ? (
-        <View style={styles.list}>
+        <View style={[styles.list, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <TextInput
+            autoFocus={wide}
             style={[styles.search, { color: theme.text, backgroundColor: theme.backgroundElement }]}
             placeholder="Search buildings"
             placeholderTextColor={theme.textSecondary}
@@ -101,21 +108,17 @@ export function BuildingPickerField({ value, onChange }: BuildingPickerFieldProp
 }
 
 const styles = StyleSheet.create({
-  field: {
-    borderRadius: 10,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: 14,
-    marginBottom: Spacing.two,
-  },
-  fieldText: { fontSize: 16 },
-  list: { marginBottom: Spacing.two },
+  field: { ...FIELD, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  fieldText: { flex: 1 },
+  list: { marginTop: Spacing.two, borderRadius: Radius.card, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   matches: { maxHeight: LIST_MAX_HEIGHT },
   search: {
-    borderRadius: 10,
+    margin: Spacing.two,
+    marginBottom: Spacing.one,
+    borderRadius: Radius.control,
     paddingHorizontal: Spacing.three,
     paddingVertical: 10,
-    fontSize: 15,
-    marginBottom: Spacing.one,
+    fontSize: 16,
   },
-  empty: { paddingVertical: Spacing.two },
+  empty: { padding: Spacing.three },
 });

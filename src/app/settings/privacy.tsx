@@ -10,7 +10,7 @@ export default function PrivacyScreen() {
         {
           title: 'What stays on your phone',
           lines: [
-            'Your schedule, parking pass, Home, start point, settings and the tips you have seen are saved in this browser only. They are never sent to us.',
+            'Your schedule, parking permit, home, start point, settings and the tips you have seen are saved in this browser only. They are never sent to us.',
             'Settings > Your Profile > Reset Mavigator deletes all of it.',
           ],
         },

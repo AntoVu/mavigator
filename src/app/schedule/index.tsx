@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AddClassSheet } from '@/components/schedule/add-class-sheet';
@@ -8,19 +8,23 @@ import { ClassListItem } from '@/components/schedule/class-list-item';
 import { DayPicker } from '@/components/schedule/day-picker';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { confirmAction } from '@/components/ui/alert';
+import { WeekView } from '@/components/schedule/week-view';
+import { Button, IconButton } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import { withOpacity } from '@/constants/schedule';
 import { Spacing } from '@/constants/theme';
 import { meetsOn, useSchedule, WEEKDAY_NAMES } from '@/context/schedule-context';
 import { useHasHydrated } from '@/hooks/use-has-hydrated';
 import { useTheme } from '@/hooks/use-theme';
-import { CONTENT_MAX_WIDTH } from '@/hooks/use-wide-layout';
+import { CONTENT_MAX_WIDTH, useWideLayout } from '@/hooks/use-wide-layout';
 import type { ScheduleClass } from '@/types/schedule';
-import { HOVER_TEXT, RIPPLE } from '@/components/ui/ripple';
+import { showToast } from '@/state/feedback';
 
 export default function ScheduleScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const { classes, removeClass, currentTime } = useSchedule();
+  const wide = useWideLayout();
+  const { classes, addClass, removeClass, currentTime } = useSchedule();
   const hasHydrated = useHasHydrated();
   const [pickedDay, setPickedDay] = useState<number | null>(null);
   // Defaults to today. The static build can't know the reader's day, so until hydration no day is
@@ -55,141 +59,112 @@ export default function ScheduleScreen() {
     setSelectedIds([]);
   };
 
-  const deleteSelected = async () => {
-    const count = selected.length;
-    const confirmed = await confirmAction(
-      count === 1 ? 'Remove Class' : 'Remove Classes',
-      `Remove ${count === 1 ? 'this class' : `these ${count} classes`} from your schedule?`,
-      'Remove'
-    );
-    if (!confirmed) return;
+  // Gone at once, with a way back, instead of a question first.
+  const deleteSelected = () => {
+    const removed = classes.filter((item) => selected.includes(item.id));
     selected.forEach(removeClass);
     finishEditing();
+    showToast(removed.length === 1 ? `Removed ${removed[0].courseCode}` : `Removed ${removed.length} classes`, {
+      label: 'Undo',
+      onPress: () => removed.forEach(addClass),
+    });
   };
+  const add = () => setIsAddSheetVisible(true);
+  const importClasses = () => {
+    setIsAddSheetVisible(false);
+    router.push('/schedule/import');
+  };
+  // A class keeps its color from day to day: it goes by its place in the whole schedule, not in one day's list.
+  const placeOf = new Map(classes.map((item, index) => [item.id, index]));
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <SafeAreaView style={[styles.safeArea, wide && styles.safeAreaWide]} edges={['top']}>
         <View style={styles.header}>
-          <ThemedText type="subtitle" numberOfLines={1} style={styles.title}>
-            Schedule
-          </ThemedText>
-          <View style={styles.headerActions}>
-            {isEditing ? (
-              <Pressable
-                {...HOVER_TEXT}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: selected.length !== 1 }}
+          <View style={styles.titles}>
+            <ThemedText type="subtitle" accessibilityRole="header" numberOfLines={1}>
+              Schedule
+            </ThemedText>
+          </View>
+          {isEditing ? (
+            <View style={styles.headerActions}>
+              <Button
+                kind="quiet"
+                label="Change"
                 disabled={selected.length !== 1}
                 onPress={() => setChanging(classes.find((item) => item.id === selected[0]))}
-                hitSlop={8}
-                style={selected.length !== 1 && styles.disabled}>
-                <ThemedText type="linkPrimary" style={styles.action}>
-                  Change
-                </ThemedText>
-              </Pressable>
-            ) : null}
-            {isEditing ? (
-              <Pressable
-                {...HOVER_TEXT}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: selected.length === 0 }}
+                style={styles.action}
+              />
+              <Button
+                kind="quietDanger"
+                label="Delete"
+                accessibilityLabel={`Delete ${selected.length} selected`}
                 disabled={selected.length === 0}
-                onPress={() => void deleteSelected()}
-                hitSlop={8}
-                style={selected.length === 0 && styles.disabled}>
-                <ThemedText themeColor="danger" style={styles.action}>
-                  Delete ({selected.length})
-                </ThemedText>
-              </Pressable>
-            ) : null}
-            {isEditing || classes.length > 0 ? (
-              <Pressable
-                {...HOVER_TEXT}
-                accessibilityRole="button"
-                onPress={isEditing ? finishEditing : () => setIsEditing(true)}
-                hitSlop={8}>
-                <ThemedText type="linkPrimary" style={styles.action}>
-                  {isEditing ? 'Done' : 'Edit'}
-                </ThemedText>
-              </Pressable>
-            ) : null}
-          </View>
+                onPress={deleteSelected}
+                style={styles.action}
+              />
+              <Button kind="quiet" label="Done" onPress={finishEditing} style={styles.action} />
+            </View>
+          ) : classes.length > 0 ? (
+            <View style={styles.headerActions}>
+              <Button kind="quiet" label="Edit" onPress={() => setIsEditing(true)} style={styles.action} />
+              {wide ? (
+                <Button icon="plus" label="Add class" onPress={add} style={styles.addWide} />
+              ) : (
+                <IconButton icon="plus" label="Add class" kind="tinted" size={40} onPress={add} />
+              )}
+            </View>
+          ) : null}
         </View>
 
-        <View style={styles.days}>
-          <DayPicker
-            label="Day"
-            selected={day === null ? [] : [day]}
-            onToggle={setPickedDay}
-          />
-        </View>
-
-        <FlatList
-          data={shown}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.list}
-          renderItem={({ item, index }) => (
-            <ClassListItem
-              scheduleClass={item}
-              index={index}
-              onPress={handlePressClass}
-              selection={isEditing ? { selected: selected.includes(item.id) } : undefined}
-            />
-          )}
-          ListEmptyComponent={
-            <ThemedText type="small" themeColor="textSecondary" style={styles.emptyText}>
-              {classes.length === 0
-                ? 'No classes yet. Add them one at a time, or paste your schedule from MyMav.'
-                : day === null
-                  ? 'No classes in your schedule.'
-                  : `No classes on ${WEEKDAY_NAMES[day]}.`}
+        {classes.length === 0 ? (
+          <View style={styles.empty}>
+            <View style={[styles.emptyIcon, { backgroundColor: withOpacity(theme.primary, 0.12) }]}>
+              <Icon name="calendar" color={theme.primary} size={32} />
+            </View>
+            <ThemedText type="heading" style={styles.centered}>
+              No classes yet
             </ThemedText>
-          }
-          // An empty schedule: adding is the one thing to do, so it's the filled button, and the
-          // MyMav import sits under it. Otherwise a dashed card where the next class will appear.
-          ListFooterComponent={
-            isEditing ? null : classes.length === 0 ? (
-              <View style={styles.firstActions}>
-                <Pressable
-                  {...RIPPLE}
-                  accessibilityRole="button"
-                  onPress={() => setIsAddSheetVisible(true)}
-                  style={[styles.addButton, { backgroundColor: theme.primary }]}>
-                  <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
-                    Add a class
-                  </ThemedText>
-                </Pressable>
-                <Pressable
-                  {...HOVER_TEXT}
-                  accessibilityRole="link"
-                  hitSlop={8}
-                  onPress={() => router.push('/schedule/import')}>
-                  <ThemedText type="linkPrimary" style={styles.action}>
-                    Import from MyMav
-                  </ThemedText>
-                </Pressable>
-              </View>
-            ) : (
-              <Pressable
-                {...RIPPLE}
-                accessibilityRole="button"
-                accessibilityLabel="Add Class"
-                onPress={() => setIsAddSheetVisible(true)}
-                style={[styles.addPlaceholder, { borderColor: theme.textSecondary }]}>
-                <ThemedText type="smallBold" themeColor="textSecondary">
-                  + Add class
+            <ThemedText themeColor="textSecondary" style={styles.centered}>
+              Add your classes to see when to leave, how to get to each room and where to park.
+            </ThemedText>
+            <View style={styles.firstActions}>
+              <Button label="Add a class" onPress={add} />
+              <Button kind="tinted" icon="import" label="Import from MyMav" onPress={importClasses} />
+            </View>
+          </View>
+        ) : wide ? (
+          <View style={styles.week}>
+            <WeekView classes={classes} now={currentTime} onPress={handlePressClass} selectedIds={isEditing ? selected : undefined} />
+          </View>
+        ) : (
+          <>
+            <View style={styles.days}>
+              <DayPicker label="Day" today={today} selected={day === null ? [] : [day]} onToggle={setPickedDay} />
+            </View>
+            <FlatList
+              data={shown}
+              keyExtractor={(item) => item.id}
+              contentContainerStyle={styles.list}
+              renderItem={({ item }) => (
+                <ClassListItem
+                  scheduleClass={item}
+                  index={placeOf.get(item.id)}
+                  onPress={handlePressClass}
+                  selection={isEditing ? { selected: selected.includes(item.id) } : undefined}
+                />
+              )}
+              ListEmptyComponent={
+                <ThemedText themeColor="textSecondary" style={styles.emptyDay}>
+                  {day === null ? 'No classes in your schedule.' : `No classes on ${WEEKDAY_NAMES[day]}.`}
                 </ThemedText>
-              </Pressable>
-            )
-          }
-        />
+              }
+            />
+          </>
+        )}
       </SafeAreaView>
 
-      <AddClassSheet
-        visible={isAddSheetVisible}
-        onClose={() => setIsAddSheetVisible(false)}
-      />
+      <AddClassSheet visible={isAddSheetVisible} onClose={() => setIsAddSheetVisible(false)} onImport={importClasses} />
       <AddClassSheet
         visible={!!changing}
         editing={changing}
@@ -203,75 +178,25 @@ export default function ScheduleScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  safeArea: {
-    flex: 1,
-    width: '100%',
-    maxWidth: CONTENT_MAX_WIDTH,
-    alignSelf: 'center',
-    paddingTop: Spacing.three,
-  },
-  // One row, always: wrapping made the actions jump as "Delete (n)" changed width. On a very narrow
-  // phone the title shortens instead.
-  header: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.four,
-    marginBottom: Spacing.one,
-  },
-  title: {
-    marginBottom: 0,
-    flexShrink: 1,
-  },
-  days: {
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.two,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two + Spacing.one,
-  },
-  // Same-width digits, so the row doesn't shift as the count changes.
-  action: {
-    fontSize: 14,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-  },
-  disabled: {
-    opacity: 0.4,
-  },
+  container: { flex: 1 },
+  safeArea: { flex: 1, width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', paddingTop: Spacing.three },
+  // The week needs the room a list doesn't.
+  safeAreaWide: { maxWidth: 1240, paddingTop: Spacing.four },
+  // One height with or without the buttons, so nothing below moves going in and out of Edit.
+  header: { minHeight: 48, flexDirection: 'row', gap: Spacing.two, alignItems: 'center', paddingLeft: Spacing.three + 4, paddingRight: Spacing.three },
+  titles: { flex: 1 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  action: { paddingHorizontal: Spacing.two + 2 },
+  addWide: { minHeight: 44, paddingHorizontal: Spacing.three + 2 },
+  days: { paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.one },
   // The list, not the screen, carries the side padding: the ScrollView clips anything outside
-  // its bounds, so the cards' status glow needs room inside it on every side.
-  list: {
-    gap: Spacing.two,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.two,
-    paddingBottom: Spacing.four,
-  },
-  emptyText: {
-    textAlign: 'center',
-    paddingVertical: Spacing.four,
-  },
-  firstActions: { alignItems: 'center', gap: Spacing.three },
-  addButton: {
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderRadius: Spacing.three,
-  },
-  // Same footprint as a class card (ClassListItem: radius Spacing.three, padding Spacing.three, two
-  // text lines), drawn as a dashed outline.
-  addPlaceholder: {
-    minHeight: 64,
-    borderRadius: Spacing.three,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  // its bounds, so the cards' status ring needs room inside it on every side.
+  list: { gap: Spacing.two + 2, paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.four },
+  week: { flex: 1, padding: Spacing.three, paddingBottom: Spacing.four },
+  emptyDay: { textAlign: 'center', paddingVertical: Spacing.five },
+  // In the middle, a little above center, where the eye rests.
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.two, paddingHorizontal: Spacing.five, paddingBottom: '20%' },
+  emptyIcon: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.two },
+  centered: { textAlign: 'center', maxWidth: 340 },
+  firstActions: { alignSelf: 'stretch', maxWidth: 340, width: '100%', marginHorizontal: 'auto', gap: Spacing.two, marginTop: Spacing.three },
 });

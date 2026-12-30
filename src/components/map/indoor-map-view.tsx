@@ -8,7 +8,7 @@ import Svg, { Circle, Polygon } from 'react-native-svg';
 import { IndoorLayer } from '@/components/map/indoor-layer';
 import { fitViewBox, getContentBounds } from '@/components/map/map-viewport';
 import { projectCoordinate, projectPath, unprojectPoint } from '@/components/map/projection';
-import '@/components/map/quiet-svg-responder-warning';
+import '@/components/map/quiet-touch-warning';
 import { RouteOverlay } from '@/components/map/route-overlay';
 import { createTapGuard } from '@/components/map/tap-guard';
 import { usePanZoom } from '@/components/map/use-pan-zoom';
@@ -25,6 +25,8 @@ const MAX_ZOOM = 6;
 const MARKER_COLOR = '#F58025';
 const MARKER_RADIUS = 1.2;
 
+const NO_INSETS = { top: 0, left: 0, right: 0, bottom: 0 };
+
 type IndoorMapViewProps = {
   building: PointOfInterest;
   level: string;
@@ -40,6 +42,8 @@ type IndoorMapViewProps = {
   onPressPoint?: (at: Coordinate) => void;
   /** A spot to mark, e.g. the one picked for a report. */
   marker?: Coordinate;
+  /** What floats over the view's edges, in pixels, so the building opens in the clear part of it. */
+  insets?: { top: number; left: number; right: number; bottom: number };
 };
 
 /**
@@ -56,6 +60,7 @@ export function IndoorMapView({
   onPressRoom,
   onPressPoint,
   marker,
+  insets = NO_INSETS,
 }: IndoorMapViewProps) {
   const theme = useTheme();
   const [container, setContainer] = useState<{ width: number; height: number } | null>(null);
@@ -88,7 +93,11 @@ export function IndoorMapView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [building.id]);
 
-  const box = fitViewBox(getContentBounds([building], []), { width, height }, MARGIN);
+  // Fitted to the part nothing covers, then widened to the whole view at the same size.
+  const open = { width: Math.max(1, width - insets.left - insets.right), height: Math.max(1, height - insets.top - insets.bottom) };
+  const fitted = fitViewBox(getContentBounds([building], []), open, MARGIN);
+  const perPx = fitted.width / open.width;
+  const box = { x: fitted.x - insets.left * perPx, y: fitted.y - insets.top * perPx, width: width * perPx, height: height * perPx };
 
   // A tap's container pixel -> the drawing's pixel at 1x (undoing the pan and the zoom about the
   // center) -> viewBox units -> lat/lng.

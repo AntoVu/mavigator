@@ -19,7 +19,8 @@ export type MapTransform = { scale: number; translateX: number; translateY: numb
  */
 export type MapViewport = { pxPerUnit: number; centerX: number; centerY: number };
 
-const FIT_PADDING = 40;
+/** Room left around whatever the map opens on, in pixels. */
+export const FIT_PADDING = 40;
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
@@ -74,6 +75,66 @@ export function focusViewport(poi: PointOfInterest, current: MapViewport | null,
   const fit = fitViewport(getContentBounds([poi], []), container, FOCUS_PADDING);
   const cover = getCoverSize(container).width / CAMPUS_VIEWBOX.width;
   return { ...fit, pxPerUnit: Math.max(current?.pxPerUnit ?? 0, Math.min(fit.pxPerUnit, FOCUS_SCALE * cover)) };
+}
+
+/** A short route still leaves its neighborhood in view. */
+const CLOSEST_FIT = 4;
+
+/** How much of the map's frame other things cover, in pixels: a panel at the left, chips on top, a sheet below. */
+export type MapInsets = { top: number; left: number; bottom: number };
+
+/**
+ * The pan/zoom that shows `bounds` in the part of the container nothing covers, no closer than
+ * CLOSEST_FIT. For a route, which should be seen whole beside its panel or above its drawer.
+ */
+export function fitInView(bounds: MapBounds, container: Size, insets: MapInsets, padding: number, closest = CLOSEST_FIT): MapTransform {
+  const base = getCoverSize(container);
+  const cover = base.width / CAMPUS_VIEWBOX.width;
+  const open = { width: container.width - insets.left, height: container.height - insets.top - insets.bottom };
+  const pxPerUnit = Math.min(
+    (open.width - padding * 2) / Math.max(bounds.maxX - bounds.minX, 1),
+    (open.height - padding * 2) / Math.max(bounds.maxY - bounds.minY, 1),
+    closest * cover
+  );
+  const at = transformFromViewport(
+    {
+      pxPerUnit,
+      centerX: (bounds.minX + bounds.maxX) / 2 / CAMPUS_VIEWBOX.width,
+      centerY: (bounds.minY + bounds.maxY) / 2 / CAMPUS_VIEWBOX.height,
+    },
+    container
+  );
+  return pannedBy(at, insets.left / 2, (insets.top - insets.bottom) / 2, container);
+}
+
+/** `transform` moved by so many pixels, as far as the map's edges allow. */
+export function pannedBy(transform: MapTransform, x: number, y: number, container: Size): MapTransform {
+  const base = getCoverSize(container);
+  const max = getMaxTranslate(transform.scale, base.width, base.height, container.width, container.height);
+  return {
+    scale: transform.scale,
+    translateX: clamp(transform.translateX + x, -max.x, max.x),
+    translateY: clamp(transform.translateY + y, -max.y, max.y),
+  };
+}
+
+/** The least pan that brings `bounds` out from under whatever `insets` covers, with a margin; no zoom, and none if it already shows. */
+export function revealed(bounds: MapBounds, transform: MapTransform, container: Size, insets: MapInsets, margin = 24): MapTransform {
+  const base = getCoverSize(container);
+  const unit = (base.width / CAMPUS_VIEWBOX.width) * transform.scale;
+  const left = container.width / 2 + transform.translateX + (bounds.minX - CAMPUS_VIEWBOX.width / 2) * unit;
+  const top = container.height / 2 + transform.translateY + (bounds.minY - CAMPUS_VIEWBOX.height / 2) * unit;
+  const need = (low: number, size: number, from: number, to: number) => {
+    // Bigger than the room there is: its middle in the middle.
+    if (size > to - from) return (from + to) / 2 - (low + size / 2);
+    return low < from ? from - low : low + size > to ? to - low - size : 0;
+  };
+  return pannedBy(
+    transform,
+    need(left, (bounds.maxX - bounds.minX) * unit, insets.left + margin, container.width - margin),
+    need(top, (bounds.maxY - bounds.minY) * unit, insets.top + margin, container.height - insets.bottom - margin),
+    container
+  );
 }
 
 /**
