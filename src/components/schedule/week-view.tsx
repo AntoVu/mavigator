@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { displayTime } from '@/components/settings/time-format';
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui/icon';
-import { RIPPLE } from '@/components/ui/ripple';
+import { HOVER_FILL, HOVER_TEXT, RIPPLE } from '@/components/ui/ripple';
 import { getClassFlagColor, withOpacity } from '@/constants/schedule';
 import { Radius, Spacing } from '@/constants/theme';
 import { getMinutesSinceMidnight, meetsOn, parseTimeString, WEEKDAY_NAMES } from '@/context/schedule-context';
@@ -29,7 +30,8 @@ function sideBySide(blocks: Block[]) {
 
 /**
  * The whole week at once, for a window wide enough to show it: a column a day, the classes at their hours, and
- * a line at the time now. Saturday and Sunday appear only when something meets then.
+ * a line at the time now. Saturday and Sunday appear only when something meets then. Pressing a day's heading
+ * shows that day alone; pressing it again, or Week, brings the week back.
  */
 export function WeekView({
   classes,
@@ -51,6 +53,10 @@ export function WeekView({
   const days = [0, 1, 2, 3, 4, 5, 6].filter(
     (day) => (day >= 1 && day <= 5) || blocks.some(({ item }) => item.days?.length && meetsOn(item, day))
   );
+  const [pickedDay, setPickedDay] = useState<number | null>(null);
+  // A picked weekend day goes back to the week if its last class is removed.
+  const picked = pickedDay !== null && days.includes(pickedDay) ? pickedDay : null;
+  const shownDays = picked === null ? days : [picked];
   const minutes = getMinutesSinceMidnight(now);
   const today = now.getDay();
   const from = Math.floor(Math.min(9 * 60, ...blocks.map(({ start }) => start)) / 60);
@@ -64,12 +70,28 @@ export function WeekView({
   return (
     <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
       <View style={[styles.head, { borderBottomColor: theme.border }]}>
+        <View style={styles.corner}>
+          {picked !== null ? (
+            <Pressable {...HOVER_TEXT} accessibilityRole="button" accessibilityLabel="Show the whole week" onPress={() => setPickedDay(null)} style={styles.back}>
+              <ThemedText type="smallBold" themeColor="primary">
+                Week
+              </ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
         {days.map((day) => {
           const date = new Date(now);
           date.setDate(now.getDate() + day - today);
           const isToday = day === today;
           return (
-            <View key={day} style={styles.dayName} accessibilityLabel={`${WEEKDAY_NAMES[day]} ${date.getDate()}${isToday ? ', today' : ''}`}>
+            <Pressable
+              {...HOVER_FILL}
+              key={day}
+              accessibilityRole="button"
+              accessibilityLabel={`${WEEKDAY_NAMES[day]} ${date.getDate()}${isToday ? ', today' : ''}`}
+              aria-pressed={day === picked}
+              onPress={() => setPickedDay(day === picked ? null : day)}
+              style={[styles.dayName, day === picked && { backgroundColor: withOpacity(theme.primary, 0.14) }]}>
               <ThemedText type="small" themeColor={isToday ? 'primary' : 'textSecondary'} style={styles.dayWord}>
                 {WEEKDAY_NAMES[day].slice(0, 3)}
               </ThemedText>
@@ -78,7 +100,7 @@ export function WeekView({
                   {date.getDate()}
                 </ThemedText>
               </View>
-            </View>
+            </Pressable>
           );
         })}
       </View>
@@ -93,7 +115,7 @@ export function WeekView({
             </View>
           ))}
           <View style={styles.columns}>
-            {days.map((day) => (
+            {shownDays.map((day) => (
               <View key={day} style={[styles.column, { borderLeftColor: theme.border }]}>
                 {day === today && nowY !== null ? <View pointerEvents="none" style={[styles.now, { top: nowY, backgroundColor: theme.danger }]} /> : null}
                 {sideBySide(blocks.filter(({ item }) => meetsOn(item, day))).map(({ item, start, end, color, share, place }) => {
@@ -148,6 +170,9 @@ export function WeekView({
               </View>
             ))}
           </View>
+          {picked !== null && !blocks.some(({ item }) => meetsOn(item, picked)) ? (
+            <ThemedText themeColor="textSecondary" style={styles.none}>{`No classes on ${WEEKDAY_NAMES[picked]}.`}</ThemedText>
+          ) : null}
         </View>
       </ScrollView>
     </View>
@@ -156,8 +181,10 @@ export function WeekView({
 
 const styles = StyleSheet.create({
   card: { flexShrink: 1, borderRadius: Radius.panel, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  head: { flexDirection: 'row', paddingLeft: TIME_COLUMN, paddingVertical: Spacing.two, borderBottomWidth: StyleSheet.hairlineWidth },
-  dayName: { flexGrow: 1, flexBasis: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  head: { flexDirection: 'row', paddingVertical: Spacing.one, borderBottomWidth: StyleSheet.hairlineWidth },
+  corner: { width: TIME_COLUMN, alignItems: 'center', justifyContent: 'center' },
+  back: { minHeight: 44, justifyContent: 'center' },
+  dayName: { flexGrow: 1, flexBasis: 0, minHeight: 44, borderRadius: Radius.control, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   dayWord: { fontWeight: 500 },
   date: { minWidth: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   scroll: { paddingVertical: Spacing.three },
@@ -165,6 +192,7 @@ const styles = StyleSheet.create({
   hourText: { width: TIME_COLUMN, paddingRight: Spacing.two + 2, textAlign: 'right', fontVariant: ['tabular-nums'] },
   hourLine: { flex: 1, height: StyleSheet.hairlineWidth },
   columns: { ...StyleSheet.absoluteFill, left: TIME_COLUMN, flexDirection: 'row' },
+  none: { position: 'absolute', top: HOUR_PX * 1.5 - 12, left: TIME_COLUMN, right: 0, textAlign: 'center' },
   column: { flexGrow: 1, flexBasis: 0, borderLeftWidth: StyleSheet.hairlineWidth },
   block: { position: 'absolute', paddingHorizontal: 3, borderRadius: Radius.control },
   blockFill: { flex: 1, borderRadius: 8, borderLeftWidth: 4, paddingHorizontal: Spacing.two, paddingVertical: 5, overflow: 'hidden' },

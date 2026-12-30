@@ -167,7 +167,11 @@ export function IndoorRouteScreen({ target: wanted, backHref }: IndoorRouteScree
               </ThemedText>
             </>
           }>
-          <DirectionList steps={steps} onPressStep={(step) => step.level && setChosenFloor(step.level)} />
+          <DirectionList
+            steps={steps}
+            onPressStep={(step) => step.level && setChosenFloor(step.level)}
+            canPressStep={(step) => !!step.level && step.level !== floor}
+          />
         </MapDrawer>
       </MapOverlay>
     </ThemedView>

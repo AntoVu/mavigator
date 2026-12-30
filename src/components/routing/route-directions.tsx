@@ -12,8 +12,10 @@ import { useDistanceUnit } from '@/state/distance-unit';
 
 type DirectionListProps = {
   steps: DirectionStep[];
-  /** Makes each step tappable (the indoor screen shows that step's floor). */
+  /** Makes steps tappable (the indoor screen shows that step's floor). */
   onPressStep?: (step: DirectionStep) => void;
+  /** Which steps pressing would do something for; the rest stay plain text. All of them by default. */
+  canPressStep?: (step: DirectionStep) => boolean;
 };
 
 /** What a step does, as a picture: read at a glance while walking. The words are directions.ts's. */
@@ -32,7 +34,7 @@ export function stepIcon(text: string): IconName {
  * A route's text directions. In a phone's drawer they scroll inside a fixed height, so the map keeps its room;
  * a wide window's panel scrolls as a whole.
  */
-export function DirectionList({ steps, onPressStep }: DirectionListProps) {
+export function DirectionList({ steps, onPressStep, canPressStep = () => true }: DirectionListProps) {
   const theme = useTheme();
   const unit = useDistanceUnit();
   const wide = useWideLayout();
@@ -44,8 +46,8 @@ export function DirectionList({ steps, onPressStep }: DirectionListProps) {
         <Pressable
           {...HOVER_FILL}
           key={index}
-          accessibilityRole={onPressStep ? 'button' : undefined}
-          disabled={!onPressStep}
+          accessibilityRole={onPressStep && canPressStep(step) ? 'button' : undefined}
+          disabled={!onPressStep || !canPressStep(step)}
           onPress={() => onPressStep?.(step)}
           style={styles.step}>
           <Icon name={stepIcon(step.text)} color={index === 0 ? theme.primary : theme.textSecondary} size={22} />

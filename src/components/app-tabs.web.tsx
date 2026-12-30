@@ -1,3 +1,4 @@
+import { usePathname, useRouter } from 'expo-router';
 import {
   TabList,
   TabListProps,
@@ -23,21 +24,28 @@ import { useWideLayout } from '@/hooks/use-wide-layout';
 // declared after the slot).
 export default function AppTabs() {
   const wide = useWideLayout();
+  const router = useRouter();
+  const pathname = usePathname();
+  // Pressing the tab you're in goes back to its first screen. After a reload or a shared link that screen isn't
+  // underneath to go back to, so open it.
+  const pressTab = (href: '/map' | '/schedule' | '/parking' | '/settings') => () => {
+    if (pathname.startsWith(`${href}/`) && !router.canDismiss()) router.replace(href);
+  };
   return (
     <Tabs style={[styles.tabs, wide && styles.tabsWide]}>
       <TabSlot style={styles.slot} />
       <TabList asChild>
         <CustomTabList>
-          <TabTrigger name="map" href="/map" asChild>
+          <TabTrigger name="map" href="/map" onPress={pressTab('/map')} asChild>
             <TabButton icon="map">Map</TabButton>
           </TabTrigger>
-          <TabTrigger name="schedule" href="/schedule" asChild>
+          <TabTrigger name="schedule" href="/schedule" onPress={pressTab('/schedule')} asChild>
             <TabButton icon="schedule">Schedule</TabButton>
           </TabTrigger>
-          <TabTrigger name="parking" href="/parking" asChild>
+          <TabTrigger name="parking" href="/parking" onPress={pressTab('/parking')} asChild>
             <TabButton icon="parking">Parking</TabButton>
           </TabTrigger>
-          <TabTrigger name="settings" href="/settings" asChild>
+          <TabTrigger name="settings" href="/settings" onPress={pressTab('/settings')} asChild>
             <TabButton icon="settings">Settings</TabButton>
           </TabTrigger>
         </CustomTabList>

@@ -53,7 +53,7 @@ Open `http://localhost:8081/map`. In desktop Chrome, open the developer tools (F
 ## Run the tests
 
 ```bash
-npm test           # Jest: 58 test files, 870 tests
+npm test           # Jest: 59 test files, 871 tests
 npx tsc --noEmit   # type check
 npx expo lint      # eslint
 npm run verify     # what a deploy checks: types, tests and the build, side by side
