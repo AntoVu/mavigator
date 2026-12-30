@@ -148,8 +148,8 @@ const EDGES: MapEdge[] = [
   { id: 'ie101', fromNodeId: 'i106', toNodeId: 'i107', distanceMeters: 0.12, costMeters: 1000.12, walkable: true },
   { id: 'ie102', fromNodeId: 'i108', toNodeId: 'i89', distanceMeters: 0.6, walkable: true },
   { id: 'ie103', fromNodeId: 'i109', toNodeId: 'i95', distanceMeters: 0.6, walkable: true },
-  { id: 'ie104', fromNodeId: 'n424', toNodeId: 'i110', distanceMeters: 1.66, walkable: true },
-  { id: 'ie105', fromNodeId: 'n423', toNodeId: 'i111', distanceMeters: 1.67, walkable: true },
+  { id: 'ie104', fromNodeId: 'n421', toNodeId: 'i110', distanceMeters: 1.66, walkable: true },
+  { id: 'ie105', fromNodeId: 'n420', toNodeId: 'i111', distanceMeters: 1.67, walkable: true },
   { id: 'ie106', fromNodeId: 'i112', toNodeId: 'i94', distanceMeters: 1.15, walkable: true },
   { id: 'ie107', fromNodeId: 'i113', toNodeId: 'i93', distanceMeters: 0.77, walkable: true },
   { id: 'ie108', fromNodeId: 'i115', toNodeId: 'i114', distanceMeters: 2.27, walkable: true },
@@ -272,7 +272,7 @@ const EDGES: MapEdge[] = [
   { id: 'ie225', fromNodeId: 'i159', toNodeId: 'i211', distanceMeters: 20, walkable: true },
   { id: 'ie226', fromNodeId: 'i117', toNodeId: 'i160', distanceMeters: 20, walkable: true },
   { id: 'ie227', fromNodeId: 'i160', toNodeId: 'i212', distanceMeters: 20, walkable: true },
-  { id: 'ie23962', fromNodeId: 'i109', toNodeId: 'i10431', distanceMeters: 0, walkable: true },
+  { id: 'ie23755', fromNodeId: 'i109', toNodeId: 'i10435', distanceMeters: 0, walkable: true },
 ];
 
 const PLANS: Record<string, IndoorFloorPlan> = {

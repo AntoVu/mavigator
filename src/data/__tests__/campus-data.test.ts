@@ -268,6 +268,7 @@ describe('indoor graph', () => {
     // on the walk whether they also have a door onto a hallway the trace missed:
     'academic-chemistry-research-building 1': 2, // 119 and 130
     'academic-nanotech-building 1': 2, // 105D
+    'academic-civil-engineering-laboratory-building 1': 2, // 114 and 115, joined to each other
     // New splits after Anthony's 2026-11-11..13 cleanups, still to fix:
     'academic-aerodynamics-research-building 1': 2,
     'academic-chemistry-physics-building 1': 2,
