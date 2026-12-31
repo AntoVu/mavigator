@@ -54,12 +54,6 @@ export function permitFromChoice(choice: ParkingPermitChoice): ParkingPermit | n
 export const PARKING_DISCLAIMER =
   "These rules are our best reading of UTA's parking maps and may be out of date. Check UTA Parking & Transportation's official rules and the signs at the lot before you park.";
 
-export const PARKING_COLORS = {
-  allowed: '#22C55E',
-  restricted: '#E5484D',
-  timeRestricted: '#FACC15',
-} as const;
-
 // Ids match CAMPUS_LOTS where the lot is traced. The rest have rules but no footprint yet, so
 // they paint nothing until someone traces them into src/data/campus-lots.ts with the same id.
 export const PARKING_LOT_IDS = {
@@ -346,13 +340,13 @@ export function formatHour(hour: number): string {
 
 /** One line for a lot's card: may this pass park here now, and if not, from when. */
 export function lotStatus(permit: ParkingPermit | null, lotId: string, now: Date = new Date()): string {
-  if (!permit) return 'Choose your pass to see if you can park here.';
-  if (!hasParkingRule(lotId)) return 'None of the passes we know of can park here.';
+  if (!permit) return 'Choose your permit to see if you can park here.';
+  if (!hasParkingRule(lotId)) return 'None of the permits we know of can park here.';
   const permission = getParkingPermission(permit, lotId, now);
-  if (permission === 'allowed') return 'Your pass can park here now.';
+  if (permission === 'allowed') return 'Your permit lets you park here now.';
   if (permission === 'timeRestricted') {
-    return `Your pass can park here from ${formatHour(opensLaterAt(permit, LOT_KINDS[lotId]) ?? 0)}.`;
+    return `Your permit lets you park here from ${formatHour(opensLaterAt(permit, LOT_KINDS[lotId]) ?? 0)}.`;
   }
-  if (closedAfterHours(LOT_KINDS[lotId])) return "Your pass can't park here.";
-  return `Not with your pass until ${formatHour(afterHoursStart(permit))}.`;
+  if (closedAfterHours(LOT_KINDS[lotId])) return "Your permit doesn't cover this lot.";
+  return `Not with your permit until ${formatHour(afterHoursStart(permit))}.`;
 }

@@ -1,95 +1,109 @@
 import { Stack, useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/ui/button';
+import { Icon, type IconName } from '@/components/ui/icon';
+import { ListGroup } from '@/components/ui/list-group';
+import { Page } from '@/components/ui/page';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useWideLayout } from '@/hooks/use-wide-layout';
 import { replayOnboarding } from '@/state/onboarding';
-import { RIPPLE } from '@/components/ui/ripple';
 
-const SECTIONS: { title: string; lines: string[] }[] = [
+type HelpLine = { icon: IconName; title: string; text: string };
+
+const SECTIONS: { title: string; lines: HelpLine[] }[] = [
   {
     title: 'Map',
     lines: [
-      'Search for a building by name, code or nickname (Nedderman Hall, NH, Planetarium), or a room like NH 340.',
-      'Search "restroom", "vending" and so on to go to the nearest one. The i next to the search lists them all.',
-      'Tap a building to see it. Tap Inside to see each floor, then tap a room to go there.',
-      'Swipe the building card down, or tap around it, to close it.',
-      'Long-press anywhere on the map to drop a pin. Routes then start from it.',
+      { icon: 'search', title: 'Search', text: 'A building by name, code or nickname (Nedderman Hall, NH, Planetarium), or a room like NH 340. Tap the empty search box to find the nearest restroom, vending machine or study space.' },
+      { icon: 'academic', title: 'Look inside', text: 'Tap a building, then Inside, to see each floor. Tap a room to go there. Swipe the card down or tap the map to close it.' },
+      { icon: 'misc', title: 'Drop a pin', text: 'Press and hold the map. Routes then start from the pin.' },
+      { icon: 'locate', title: 'Find yourself', text: 'The arrow button brings the map back to where you are.' },
     ],
   },
   {
     title: 'Routes',
     lines: [
-      'Tap "From …" at the top to change where you start: your location, Home, a building, a lot or a pin.',
-      'Walk or Bike changes the time. Avoid crowds goes around busy areas at busy times.',
-      'Go inside shows the walk to the room, floor by floor.',
+      { icon: 'chevronUpDown', title: 'Change the start', text: 'Tap "From" at the top: your location, home, a building, a lot or a pin.' },
+      { icon: 'walk', title: 'Walk or bike', text: 'Changes the time. Avoid crowds goes around busy areas at busy times.' },
+      { icon: 'door', title: 'Go inside', text: 'Shows the walk to the room, floor by floor.' },
     ],
   },
   {
     title: 'Schedule',
     lines: [
-      'Add a class with "+ Add class", or import your classes from MyMav in Settings > Your Profile > Schedule.',
-      'Tap a class to see the walk there. Edit lets you change or delete classes.',
+      { icon: 'plus', title: 'Add classes', text: 'One at a time with +, or all at once with Import from MyMav.' },
+      { icon: 'calendar', title: 'Go to a class', text: 'Tap it to see the walk there. Edit lets you change or remove classes.' },
     ],
   },
   {
     title: 'Parking',
     lines: [
-      'Pick your pass at the top left. Red lots are not open to your pass right now; blue, green and yellow ones are, colored by how full they usually are (plenty of space, some, likely full).',
-      'The drawer lists the best lots for your next class. Tap a lot to see if your pass works there, or a building to plan parking for it.',
-      'Always check the signs: parking rules can change.',
+      { icon: 'car', title: 'Pick your permit', text: 'Red lots are not open to it right now. Blue, green and yellow ones are, by how full they usually are: plenty of space, some, likely full.' },
+      { icon: 'info', title: 'Check a lot', text: 'Tap a lot to see if your permit works there, or a building to plan parking for it. Always check the signs: rules can change.' },
     ],
   },
   {
     title: 'Something wrong?',
-    lines: ['Open the building and tap the red Report button. No account needed.'],
+    lines: [{ icon: 'flag', title: 'Report it', text: 'Open the building and tap Report. No account needed.' }],
   },
 ];
+
+const KEYS: HelpLine = {
+  icon: 'code',
+  title: 'Keyboard',
+  text: '/ jumps to the search, the arrow keys and Enter pick a result, and Esc closes whatever is open.',
+};
 
 /** Settings > How to use Mavigator: every gesture and feature in one place, and the welcome and tips again. */
 export default function HelpScreen() {
   const router = useRouter();
-  const theme = useTheme();
+  const wide = useWideLayout();
 
   return (
-    <ThemedView style={styles.container}>
+    <Page>
       <Stack.Screen options={{ headerShown: true, title: 'How to use Mavigator' }} />
-      <SafeAreaView style={styles.container} edges={['bottom']}>
-        <ScrollView contentContainerStyle={styles.content}>
-          {SECTIONS.map((section) => (
-            <View key={section.title} style={styles.section}>
-              <ThemedText type="smallBold">{section.title}</ThemedText>
-              {section.lines.map((line) => (
-                <ThemedText key={line} type="small" themeColor="textSecondary">
-                  {`• ${line}`}
-                </ThemedText>
-              ))}
-            </View>
+      {SECTIONS.map((section, index) => (
+        <ListGroup key={section.title} title={section.title} inset={TEXT_INSET}>
+          {(wide && index === 0 ? [...section.lines, KEYS] : section.lines).map((line) => (
+            <Line key={line.title} {...line} />
           ))}
-          <Pressable
-            {...RIPPLE}
-            accessibilityRole="button"
-            onPress={() => {
-              replayOnboarding();
-              router.navigate('/map');
-            }}
-            style={[styles.replay, { backgroundColor: theme.primary }]}>
-            <ThemedText type="smallBold" style={{ color: theme.onPrimary }}>
-              Show the welcome and tips again
-            </ThemedText>
-          </Pressable>
-        </ScrollView>
-      </SafeAreaView>
-    </ThemedView>
+        </ListGroup>
+      ))}
+      <Button
+        kind="tinted"
+        label="Show the welcome and tips again"
+        onPress={() => {
+          replayOnboarding();
+          router.navigate('/map');
+        }}
+        style={styles.replay}
+      />
+    </Page>
   );
 }
 
+function Line({ icon, title, text }: HelpLine) {
+  const theme = useTheme();
+  return (
+    <View style={styles.line}>
+      <Icon name={icon} color={theme.primary} size={22} />
+      <View style={styles.words}>
+        <ThemedText type="label">{title}</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {text}
+        </ThemedText>
+      </View>
+    </View>
+  );
+}
+
+const TEXT_INSET = Spacing.three + 22 + Spacing.three;
+
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { paddingHorizontal: Spacing.four, paddingTop: Spacing.three, paddingBottom: Spacing.five, gap: Spacing.four },
-  section: { gap: Spacing.one },
-  replay: { alignSelf: 'center', paddingHorizontal: Spacing.four, paddingVertical: Spacing.three, borderRadius: 999 },
+  line: { flexDirection: 'row', gap: Spacing.three, padding: Spacing.three },
+  words: { flex: 1, gap: Spacing.half },
+  replay: { alignSelf: 'center' },
 });

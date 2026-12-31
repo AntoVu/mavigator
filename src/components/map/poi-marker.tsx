@@ -1,7 +1,5 @@
 import { Circle, G, Text as SvgText, TSpan } from 'react-native-svg';
 
-import { keepLabelSize, labelHalo } from '@/components/map/label-halo';
-
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import type { PoiCategory, PointOfInterest } from '@/types/map';
@@ -76,7 +74,7 @@ export function PoiMarker({ poi, x, y, onPress, muted = false, showDot = true, u
   const firstY = showDot ? y + 7 / unitPx + fontSize : y - ((lines?.length ?? 1) - 1) * lineHeight / 2 + fontSize * 0.35;
 
   return (
-    <G onPress={onPress ? () => onPress(poi) : undefined} {...keepLabelSize(x, y)}>
+    <G onPress={onPress ? () => onPress(poi) : undefined}>
       {showDot && (
         <Circle
           cx={x}
@@ -90,8 +88,7 @@ export function PoiMarker({ poi, x, y, onPress, muted = false, showDot = true, u
           fontSize={fontSize}
           fontWeight={poi.abbreviation && !showDot ? '700' : '600'}
           fill={muted ? theme.textSecondary : theme.text}
-          textAnchor="middle"
-          {...labelHalo(theme.backgroundElement, 3 / unitPx)}>
+          textAnchor="middle">
           {lines.map((line, index) => (
             <TSpan key={index} x={x} y={firstY + index * lineHeight}>
               {line}

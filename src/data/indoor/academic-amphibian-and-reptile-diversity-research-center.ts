@@ -76,7 +76,7 @@ const EDGES: MapEdge[] = [
   { id: 'ie71', fromNodeId: 'i82', toNodeId: 'i72', distanceMeters: 4.57, costMeters: 1004.57, walkable: true },
   { id: 'ie72', fromNodeId: 'i84', toNodeId: 'i85', distanceMeters: 0.27, costMeters: 1000.27, walkable: true },
   { id: 'ie73', fromNodeId: 'i84', toNodeId: 'i72', distanceMeters: 5.01, costMeters: 1005.01, walkable: true },
-  { id: 'ie74', fromNodeId: 'n178', toNodeId: 'i45', distanceMeters: 0.5, walkable: true },
+  { id: 'ie74', fromNodeId: 'n169', toNodeId: 'i45', distanceMeters: 0.5, walkable: true },
   { id: 'ie75', fromNodeId: 'i45', toNodeId: 'i70', distanceMeters: 2.79, walkable: true },
   { id: 'ie76', fromNodeId: 'i70', toNodeId: 'i68', distanceMeters: 3.31, walkable: true },
   { id: 'ie77', fromNodeId: 'i68', toNodeId: 'i66', distanceMeters: 2.4, walkable: true },

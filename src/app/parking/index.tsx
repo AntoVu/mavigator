@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { CampusMapView } from '@/components/map/campus-map-view';
+import { WIDE_MAP_INSETS } from '@/components/map/map-overlays';
 import { PoiInfoSheet } from '@/components/map/poi-info-sheet';
 import { ParkingDrawer } from '@/components/parking/parking-drawer';
 import { ParkingPermitSheet } from '@/components/parking/parking-permit-sheet';
@@ -17,6 +18,7 @@ import {
 import { CAMPUS_LOTS } from '@/data/campus-lots';
 import { findBuilding } from '@/data/buildings';
 import { CAMPUS_POIS } from '@/data/campus-pois';
+import { useWideLayout } from '@/hooks/use-wide-layout';
 import { usePlaceRoute } from '@/hooks/use-place-route';
 import { parkingLotColor } from '@/routing/parking-crowding';
 import { formatDistance, formatDuration } from '@/routing/format';
@@ -30,6 +32,7 @@ const LOT_IDS = CAMPUS_LOTS.map((lot) => lot.id);
 export default function ParkingScreen() {
   const selectedPermit = useSelectedParkingPermit();
   const permit = permitFromChoice(selectedPermit);
+  const wide = useWideLayout();
   const [isPermitSheetVisible, setIsPermitSheetVisible] = useState(false);
   // The lot whose walk to class is drawn. Tapping a recommendation sets it.
   const [previewLot, setPreviewLot] = useState<CampusLot | null>(null);
@@ -75,9 +78,12 @@ export default function ParkingScreen() {
         pois={CAMPUS_POIS}
         mutedBuildings
         route={previewPath}
-        routeEnds={previewPath ? { start: previewLot?.id, destination: destination?.id } : undefined}
+        routeEnds={previewPath ? { start: previewLot?.id, destination: destination?.id } : tappedPoi ? { destination: tappedPoi.id } : undefined}
         onSelectLot={toggleLot}
         onSelectPoi={setTappedPoi}
+        onPressLand={() => (tappedPoi ? setTappedPoi(null) : setPreviewLot(null))}
+        revealPoi={tappedPoi}
+        insets={wide ? WIDE_MAP_INSETS : { top: 72, left: 0, bottom: 220 }}
         getLotColor={(lot) => parkingLotColor(permit, lot.id, currentTime)}
         isLotRestricted={(lot) => getParkingPermission(permit, lot.id, currentTime) !== 'allowed'}
       />
@@ -85,16 +91,17 @@ export default function ParkingScreen() {
         permitLabel={selectedPermit}
         selectedLotId={previewLot?.id}
         lotCard={lotCard}
-        notice={openingHour === null ? undefined : `Some dashed lots open to your pass at ${formatHour(openingHour)}`}
+        notice={openingHour === null ? undefined : `Some dashed lots open to your permit at ${formatHour(openingHour)}`}
         onClearLot={() => setPreviewLot(null)}
         onSelectLot={toggleLot}
         onOpenPermit={() => setIsPermitSheetVisible(true)}
+        covered={!!tappedPoi}
       />
 
       <PoiInfoSheet
         poi={tappedPoi}
         outdoorOnly
-        actionLabel="Park for this building"
+        actionLabel="Park near here"
         onClose={() => setTappedPoi(null)}
         onSetDestination={(poi) => {
           parkingTargetStore.set(poi.id);

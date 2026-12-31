@@ -6,7 +6,6 @@ import {
   lotStatus,
   normalizePermitChoice,
   NO_PERMIT,
-  PARKING_COLORS,
   PARKING_LOT_IDS,
   PARKING_PERMIT_CHOICES,
   PARKING_PERMIT_GROUPS,
@@ -95,17 +94,6 @@ describe('parking permit choices', () => {
     expect(normalizePermitChoice('Not a pass')).toBe(NO_PERMIT);
     expect(permitFromChoice('Reduced Rate Lot 29' as never)).toBe('Reduced Rate');
   });
-
-  it('has a color for every permission a lot can have', () => {
-    for (const lotId of ALL_LOTS) {
-      for (const choice of PARKING_PERMIT_CHOICES) {
-        for (const now of [WEEKDAY_MORNING, WEEKDAY_AFTERNOON, SUNDAY]) {
-          const permission = getParkingPermission(permitFromChoice(choice), lotId, now);
-          expect(PARKING_COLORS[permission]).toBeDefined();
-        }
-      }
-    }
-  });
 });
 
 describe('getParkingPermission: no permit and unknown lots', () => {
@@ -135,7 +123,7 @@ describe('getParkingPermission: no permit and unknown lots', () => {
         expect(permissionsFor(permit, uncovered, now)).toEqual(['restricted']);
       }
     }
-    expect(lotStatus('West Commuter', 'lot-adas', SUNDAY)).toBe('None of the passes we know of can park here.');
+    expect(lotStatus('West Commuter', 'lot-adas', SUNDAY)).toBe('None of the permits we know of can park here.');
   });
 });
 
@@ -252,7 +240,7 @@ describe('getParkingPermission: short-term and visitor passes', () => {
     expect(getParkingPermission('Visitor', L.lotF14, new Date(2026, 8, 21, 16, 59))).toBe('restricted');
     expect(getParkingPermission('Visitor', L.lotF14, fivePm)).toBe('allowed');
     expect(getParkingPermission('Student Short-Term', L.lotF14, fivePm)).toBe('restricted');
-    expect(lotStatus('Visitor', L.lotF14, WEEKDAY_MORNING)).toBe('Not with your pass until 5 PM.');
+    expect(lotStatus('Visitor', L.lotF14, WEEKDAY_MORNING)).toBe('Not with your permit until 5 PM.');
   });
 
   it('Visitor Garage: West Campus, Maverick and College Park South garages only', () => {
@@ -321,7 +309,7 @@ describe('getParkingPermission: after hours', () => {
     expect(permissionsFor('West Commuter', CLOSED_AFTER_HOURS, SUNDAY)).toEqual(['restricted']);
     expect(getParkingPermission('Preferred Garage', L.maverickGarage, SUNDAY)).toBe('allowed');
     expect(getParkingPermission('Resident South', L.centennialCourt, SUNDAY)).toBe('allowed');
-    expect(lotStatus('West Commuter', L.maverickGarage, SUNDAY)).toBe("Your pass can't park here.");
+    expect(lotStatus('West Commuter', L.maverickGarage, SUNDAY)).toBe("Your permit doesn't cover this lot.");
   });
 
   it('treats weekday hours before 7 AM as after hours too', () => {
@@ -355,7 +343,7 @@ describe('getParkingPermission: Motorcycle', () => {
     for (const now of [WEEKDAY_5PM, WEEKDAY_EVENING, SATURDAY, SUNDAY]) {
       expect(permissionsFor('Motorcycle', [...OPEN_AFTER_HOURS, ...MOTORCYCLE_LOTS], now)).toEqual(['allowed']);
     }
-    expect(lotStatus('Motorcycle', L.lotF14, WEEKDAY_MORNING)).toBe('Not with your pass until 5 PM.');
+    expect(lotStatus('Motorcycle', L.lotF14, WEEKDAY_MORNING)).toBe('Not with your permit until 5 PM.');
   });
 
   it('keeps every other pass out of the motorcycle stalls, at every hour', () => {
@@ -364,24 +352,24 @@ describe('getParkingPermission: Motorcycle', () => {
         expect([permit, permissionsFor(permit, MOTORCYCLE_LOTS, now)]).toEqual([permit, ['restricted']]);
       }
     }
-    expect(lotStatus('West Commuter', L.motorcycleF9, SUNDAY)).toBe("Your pass can't park here.");
+    expect(lotStatus('West Commuter', L.motorcycleF9, SUNDAY)).toBe("Your permit doesn't cover this lot.");
   });
 });
 
 describe('lotStatus: the lot card on the Parking tab', () => {
   it('says what the pass may do there now, or when it may', () => {
-    expect(lotStatus('West Commuter', L.lot35, WEEKDAY_MORNING)).toBe('Your pass can park here now.');
-    expect(lotStatus('West Commuter', L.lot36, WEEKDAY_MORNING)).toBe('Your pass can park here from 1 PM.');
+    expect(lotStatus('West Commuter', L.lot35, WEEKDAY_MORNING)).toBe('Your permit lets you park here now.');
+    expect(lotStatus('West Commuter', L.lot36, WEEKDAY_MORNING)).toBe('Your permit lets you park here from 1 PM.');
     expect(lotStatus('Student Upgrade Lot 36', L.lot49Upgrade, WEEKDAY_MORNING)).toBe(
-      'Your pass can park here from 12 PM.'
+      'Your permit lets you park here from 12 PM.'
     );
-    expect(lotStatus('West Commuter', L.lotF14, WEEKDAY_MORNING)).toBe('Not with your pass until 7 PM.');
-    expect(lotStatus('West Commuter', L.lotF14, WEEKDAY_EVENING)).toBe('Your pass can park here now.');
+    expect(lotStatus('West Commuter', L.lotF14, WEEKDAY_MORNING)).toBe('Not with your permit until 7 PM.');
+    expect(lotStatus('West Commuter', L.lotF14, WEEKDAY_EVENING)).toBe('Your permit lets you park here now.');
   });
 
   it('asks for a pass, and owns up to lots it has no rule for', () => {
-    expect(lotStatus(null, L.lot35, WEEKDAY_MORNING)).toBe('Choose your pass to see if you can park here.');
-    expect(lotStatus(null, 'lot-osm-123', WEEKDAY_MORNING)).toBe('Choose your pass to see if you can park here.');
+    expect(lotStatus(null, L.lot35, WEEKDAY_MORNING)).toBe('Choose your permit to see if you can park here.');
+    expect(lotStatus(null, 'lot-osm-123', WEEKDAY_MORNING)).toBe('Choose your permit to see if you can park here.');
   });
 
   it('formats whole hours the way the cards say them', () => {

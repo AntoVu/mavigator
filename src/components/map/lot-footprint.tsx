@@ -1,11 +1,7 @@
 import { Circle, G, Polygon, Text as SvgText } from 'react-native-svg';
 
-import { keepLabelSize, labelHalo } from '@/components/map/label-halo';
-
+import { LOT_FONT_PX } from '@/components/map/map-labels';
 import { useTheme } from '@/hooks/use-theme';
-
-/** A lot name's size on screen, in pixels; label-placement.ts sizes its box from this. */
-export const LOT_FONT_PX = 11;
 
 type LotFootprintProps = {
   label: string;
@@ -76,7 +72,6 @@ export function LotFootprint({
           cx={center.x}
           cy={center.y}
           r={4 / unitPx}
-          {...keepLabelSize(center.x, center.y)}
           fill={shapeColor}
           fillOpacity={filled ? 0.9 : 0.5}
           stroke={highlightColor ?? theme.background}
@@ -90,9 +85,7 @@ export function LotFootprint({
           fontWeight={filled ? '600' : '500'}
           fill={filled ? theme.text : theme.textSecondary}
           textAnchor="middle"
-          alignmentBaseline="middle"
-          {...keepLabelSize(center.x, center.y)}
-          {...labelHalo(theme.backgroundElement, 3 / unitPx)}>
+          alignmentBaseline="middle">
           {label}
         </SvgText>
       ) : null}

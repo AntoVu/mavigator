@@ -114,6 +114,8 @@ export interface MapNode {
   amenities?: string[];
   /** Set on a building's outdoor entrance node: the POI id of the building it opens into. */
   entranceOf?: string;
+  /** Buildings with no mapped doors that this spot on a path is right beside: where a route to one ends. */
+  beside?: string[];
 }
 
 /** A walkable connection between two nodes. */
@@ -128,7 +130,7 @@ export interface MapEdge {
    * ETA still use `distanceMeters`.
    */
   costMeters?: number;
-  /** Crosses a walkable area (a commons, or a room you can cross) rather than following a hallway. */
+  /** Crosses a walkable area (a commons, a room you can cross, an open parking lot) rather than following a path. */
   area?: true;
   /**
    * A door's rule each way (`forward` is from `fromNodeId` to `toNodeId`): `staff` is walked only when

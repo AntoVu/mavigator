@@ -8,7 +8,7 @@ export async function loadAllIndoor() {
   // Jest runs no import() without --experimental-vm-modules: load the same files with require.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   for (const id of ids) INDOOR_BUILDINGS[id].load = async () => require(`@/data/indoor/${id}`);
-  await Promise.all(ids.map(loadIndoor));
+  await Promise.all(ids.map((id) => loadIndoor(id)));
   const buildings = ids.map((id) => [id, indoorBuilding(id)!] as const);
   // A door into another building is in both files.
   const edges = new Map<string, MapEdge>();

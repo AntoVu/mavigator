@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { BUILDING_ALIASES } from '@/data/building-aliases';
 import { CAMPUS_BOUNDS } from '@/constants/campus';
 import { CROWD_ZONES } from '@/constants/foot-traffic';
@@ -7,12 +10,16 @@ import { CAMPUS_LOTS } from '@/data/campus-lots';
 import { CAMPUS_POIS } from '@/data/campus-pois';
 import { CAMPUS_STREETS } from '@/data/campus-streets';
 import { WALKWAY_EDGES, WALKWAY_NODES } from '@/data/campus-walkways';
-import INDOOR_EDITS from '@/data/indoor-edits.json';
 import { loadAllIndoor } from '@/routing/__fixtures__/all-indoor';
 import { crowdedEdgeIds } from '@/routing/foot-traffic';
 import { distanceMeters } from '@/routing/geo';
 import type { WalkGraph } from '@/routing/graph';
 import type { Coordinate, MapEdge, MapNode } from '@/types/map';
+
+// Read rather than imported: TypeScript would work out a type for all 12 MB of it, half of a type check.
+const INDOOR_EDITS: { buildings: Record<string, { floors: string[] }> } = JSON.parse(
+  fs.readFileSync(path.join(__dirname, '../indoor-edits.json'), 'utf8')
+);
 
 // Indoor data is one file per building, loaded on demand in the app; here, all of it.
 let INDOOR_NODES: MapNode[] = [];
@@ -136,35 +143,24 @@ describe('campus streets', () => {
   });
 });
 
+/** What a check over thousands of nodes or edges compares with []: the ones that break it. One expect() each took seconds. */
+const idsOf = (broken: { id: string }[]) => broken.map(({ id }) => id);
+
 describe('walkway graph', () => {
   const nodeIds = new Set(WALKWAY_NODES.map((node) => node.id));
 
   it('has unique node ids and points every edge at nodes that exist', () => {
     expectUnique(WALKWAY_NODES.map((node) => node.id));
     expectUnique(WALKWAY_EDGES.map((edge) => edge.id));
-    for (const edge of WALKWAY_EDGES) {
-      expect({ id: edge.id, resolves: nodeIds.has(edge.fromNodeId) && nodeIds.has(edge.toNodeId) }).toEqual(
-        { id: edge.id, resolves: true }
-      );
-    }
+    expect(idsOf(WALKWAY_EDGES.filter((edge) => !nodeIds.has(edge.fromNodeId) || !nodeIds.has(edge.toNodeId)))).toEqual([]);
   });
 
   it('gives every edge a positive length and joins two different nodes', () => {
-    for (const edge of WALKWAY_EDGES) {
-      expect({ id: edge.id, ok: edge.distanceMeters > 0 && edge.fromNodeId !== edge.toNodeId }).toEqual({
-        id: edge.id,
-        ok: true,
-      });
-    }
+    expect(idsOf(WALKWAY_EDGES.filter((edge) => !(edge.distanceMeters > 0) || edge.fromNodeId === edge.toNodeId))).toEqual([]);
   });
 
   it('keeps every node inside the campus bounds', () => {
-    for (const node of WALKWAY_NODES) {
-      expect({ id: node.id, inside: isInsideBounds(node.coordinate) }).toEqual({
-        id: node.id,
-        inside: true,
-      });
-    }
+    expect(idsOf(WALKWAY_NODES.filter((node) => !isInsideBounds(node.coordinate)))).toEqual([]);
   });
 
   // The one that matters for routing: a second component means some start or destination can
@@ -222,7 +218,7 @@ describe('indoor graph', () => {
   beforeAll(() => INDOOR_NODES.forEach((node) => indoorIds.add(node.id)));
   const poiIds = new Set(CAMPUS_POIS.map((poi) => poi.id));
   const floorsOf = new Map<string, string[]>(
-    Object.entries(INDOOR_EDITS.buildings as Record<string, { floors: string[] }>).flatMap(([abbr, b]) => {
+    Object.entries(INDOOR_EDITS.buildings).flatMap(([abbr, b]) => {
       const poi = CAMPUS_POIS.find((p) => p.abbreviation === abbr || p.id === abbr || BUILDING_ALIASES[p.id]?.codes?.includes(abbr));
       return poi ? [[poi.id, b.floors] as [string, string[]]] : [];
     })
@@ -240,20 +236,16 @@ describe('indoor graph', () => {
   });
 
   it('puts every node in a real building, on one of its floors', () => {
-    for (const node of INDOOR_NODES) {
-      expect({ id: node.id, poi: poiIds.has(node.poiId ?? '') }).toEqual({ id: node.id, poi: true });
-      expect({ id: node.id, floor: floorsOf.get(node.poiId!)?.includes(node.level ?? '') }).toEqual({
-        id: node.id,
-        floor: true,
-      });
-    }
+    expect(idsOf(INDOOR_NODES.filter((node) => !poiIds.has(node.poiId ?? '')))).toEqual([]);
+    expect(idsOf(INDOOR_NODES.filter((node) => !floorsOf.get(node.poiId!)?.includes(node.level ?? '')))).toEqual([]);
   });
 
   it('gives every mapped building a way in from outdoors', () => {
     const joined = new Set<string>();
+    const byId = new Map(INDOOR_NODES.map((node) => [node.id, node]));
     for (const edge of INDOOR_EDGES) {
       const outdoor = outdoorIds.has(edge.fromNodeId) ? edge.fromNodeId : outdoorIds.has(edge.toNodeId) ? edge.toNodeId : null;
-      const inside = INDOOR_NODES.find((n) => n.id === (outdoor === edge.fromNodeId ? edge.toNodeId : edge.fromNodeId));
+      const inside = byId.get(outdoor === edge.fromNodeId ? edge.toNodeId : edge.fromNodeId);
       if (outdoor && inside?.poiId) joined.add(inside.poiId);
     }
     expect([...new Set(INDOOR_NODES.map((node) => node.poiId!))].filter((id) => !joined.has(id))).toEqual([]);
@@ -268,18 +260,15 @@ describe('indoor graph', () => {
     'academic-nedderman-hall 1': 2, // Stairs 3's stub, 5.5 m off the lobby hallway: still to fix
     // Tracing gaps from the 2026-11-01 review batch, still to fix in the Indoor Digitizer:
     'academic-life-science-building 1': 2, // the 100-114 wing, 12 m off (has its own entrance)
-    'academic-life-science-building 2': 2, // the 200-210 wing, 6.5 m off (reached by elevator)
     'academic-pickard-hall 1': 3, // was a stair stub, 6.4 m off; one more piece since the 2026-11-13 cleanup
-    'student-university-center 1': 2, // Room 131 and two stairs, 5.5 m off
     // Second review batch (Ayesha, Josue), still to fix:
     'academic-fine-arts-building 1': 5, // 5 since the 2026-11-13 cleanup (was 4)
     'academic-physical-education-building 2': 2,
-    'residence-kalpana-chawla-hall 1': 3,
-    'residence-kalpana-chawla-hall 2': 2,
     // Rooms reached only by their own door to the outside (an entrance into a room, 2026-11-12). Check
     // on the walk whether they also have a door onto a hallway the trace missed:
     'academic-chemistry-research-building 1': 2, // 119 and 130
     'academic-nanotech-building 1': 2, // 105D
+    'academic-civil-engineering-laboratory-building 1': 2, // 114 and 115, joined to each other
     // New splits after Anthony's 2026-11-11..13 cleanups, still to fix:
     'academic-aerodynamics-research-building 1': 2,
     'academic-chemistry-physics-building 1': 2,
@@ -289,20 +278,18 @@ describe('indoor graph', () => {
     'academic-cappa-building 1': 2,
     'academic-cappa-building 2': 2,
     'academic-cappa-building 3': 3,
-    'academic-engineering-lab-building 1': 2,
-    'academic-seir-building 1': 2,
-    'administration-swift-center 1': 3,
     'residence-west-hall 1': 2,
-    'residence-west-hall 3': 2,
     // Anthony's 2026-11-18 reviews, still to fix. CAPPA 4: Room 409A and a stair, off the floor-4 hallway:
     'academic-cappa-building 4': 2,
     'residence-arlington-hall 1': 2, // the 100s and 150s wings, joined on the floors above
-    // Unreviewed auto traces, in as drafts until someone reviews them:
-    'academic-science-hall 1': 3,
-    'academic-school-of-social-work-and-smart-hospital 1': 3,
-    'academic-school-of-social-work-and-smart-hospital 4': 2,
-    'administration-texas-hall B': 2,
-    'residence-vandergriff-hall 1': 2,
+    // Retraced from the EHS diagrams, 2026-12-27:
+    'academic-school-of-social-work-and-smart-hospital 1': 2, // two halves under one roof, open air between them
+    'administration-swift-center 1': 2, // the 140s, reached from their own door outside
+    'administration-university-administration-building B': 2, // the east stair's landing
+    'residence-vandergriff-hall 2': 2, // north and south buildings; the bridge between them is on floor 3
+    'residence-vandergriff-hall 4': 2,
+    'residence-west-hall 2': 2, // the elevator lobby's outside landing
+    'student-university-center B': 2, // B180-B184
   };
 
   it('keeps each floor in one piece, apart from known splits', () => {

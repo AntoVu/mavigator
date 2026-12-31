@@ -1,17 +1,20 @@
-import { useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useIsFocused } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { overlaySurface } from '@/components/map/map-legend';
-import { OverlayChip } from '@/components/map/map-overlays';
 import { useCategoryColors } from '@/components/map/poi-marker';
+import { ThemedText } from '@/components/themed-text';
+import { IconButton } from '@/components/ui/button';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { PopIn } from '@/components/ui/pop-in';
-import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { FIELD_PILL, HOVER_FILL } from '@/components/ui/ripple';
+import { Radius, Spacing, TOUCH_TARGET } from '@/constants/theme';
 import { parseRoomQuery, searchBuildings } from '@/data/buildings';
+import { useEscape } from '@/hooks/use-escape';
 import { useTheme } from '@/hooks/use-theme';
+import { useWideLayout } from '@/hooks/use-wide-layout';
 import { AMENITY_BADGE_COLOR, AMENITY_BADGE_TEXT, availableAmenities, matchAmenities, type AmenityId } from '@/routing/amenities';
-import { HOVER_FILL } from '@/components/ui/ripple';
 
 type MapSearchProps = {
   /** A building was picked: open its card. */
@@ -24,176 +27,230 @@ type MapSearchProps = {
   onShowAmenity?: (amenity: AmenityId | null) => void;
 };
 
-// Fixed for the session: which amenities any building has (the info list shows these).
+// Fixed for the session: which amenities any building has.
 const AVAILABLE_LIST = availableAmenities();
 const AVAILABLE = new Set<string>(AVAILABLE_LIST.map((amenity) => amenity.id));
 
+// RN's roles leave this one out.
+const LISTBOX = { role: 'listbox' } as object;
+
+type Item = { key: string; title: string; detail?: string; icon: IconName; glyph?: string; pick: () => void };
+
 /**
- * The Map tab's search pill: buildings by name, abbreviation or a name people use (building-aliases.ts),
- * "NH 340" straight to a room, and "vending" or "bathroom" to the nearest one. Results float under it
- * while typing.
+ * The Map tab's search: buildings by name, abbreviation or a name people use (building-aliases.ts), "NH 340"
+ * straight to a room, and "vending" or "bathroom" to the nearest one. Opened empty, it offers what can be found
+ * nearby. Works by keyboard too: / or Ctrl+K to reach it, arrows and Enter to pick, Esc to leave.
  */
 export function MapSearch({ onPickBuilding, onPickRoom, onPickAmenity, onShowAmenity }: MapSearchProps) {
   const theme = useTheme();
+  const wide = useWideLayout();
+  const { height } = useWindowDimensions();
   const [query, setQuery] = useState('');
-  // The ⓘ list: what can be searched, and every item, each tappable to find the nearest.
-  const [infoOpen, setInfoOpen] = useState(false);
-  const room = parseRoomQuery(query);
-  const results = query.trim() ? searchBuildings(query) : [];
-  const amenities = matchAmenities(query);
-  const found = amenities.filter((amenity) => AVAILABLE.has(amenity.id));
-  const missing = amenities.filter((amenity) => !AVAILABLE.has(amenity.id));
+  const [open, setOpen] = useState(false);
+  // The result Enter picks; the arrow keys move it.
+  const [active, setActive] = useState(0);
+  const root = useRef<View>(null);
+  const input = useRef<TextInput>(null);
 
   const change = (text: string) => {
     setQuery(text);
-    if (text) setInfoOpen(false);
+    setActive(0);
     onShowAmenity?.(matchAmenities(text).find((amenity) => AVAILABLE.has(amenity.id))?.id ?? null);
   };
-  const done = () => {
+  const close = () => {
     change('');
+    setOpen(false);
+    input.current?.blur();
     Keyboard.dismiss();
+  };
+  useEscape(open, close);
+
+  // A click or tap anywhere else closes it, and still does what it would have done.
+  useEffect(() => {
+    if (!open || Platform.OS !== 'web') return;
+    const outside = (event: PointerEvent) => {
+      if (!(root.current as unknown as HTMLElement | null)?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [open]);
+
+  const isFocused = useIsFocused();
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !isFocused) return;
+    const onKey = (event: KeyboardEvent) => {
+      const typing = (event.target as HTMLElement | null)?.closest?.('input, textarea, [role="dialog"], [aria-modal]');
+      const slash = event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey;
+      if (typing || !(slash || (event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey)))) return;
+      event.preventDefault();
+      input.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isFocused]);
+
+  const typed = query.trim();
+  const room = parseRoomQuery(query);
+  const amenities = matchAmenities(query);
+  const missing = amenities.filter((amenity) => !AVAILABLE.has(amenity.id));
+  const nearest = typed ? amenities.filter((amenity) => AVAILABLE.has(amenity.id)) : AVAILABLE_LIST;
+  const items: Item[] = [
+    ...(room
+      ? [{
+          key: 'room',
+          title: `${room.building.abbreviation ?? room.building.name} ${room.room}`,
+          detail: `Directions to the room · ${room.building.name}`,
+          icon: 'door' as const,
+          pick: () => onPickRoom(room.building.id, room.room),
+        }]
+      : []),
+    ...nearest.map((amenity) => ({
+      key: amenity.id,
+      title: typed ? `Nearest ${amenity.label.toLowerCase()}` : amenity.label,
+      detail: typed ? 'From your starting point' : undefined,
+      icon: 'misc' as const,
+      glyph: amenity.glyph,
+      pick: () => onPickAmenity(amenity.id),
+    })),
+    ...(typed ? searchBuildings(query) : []).map((building) => ({
+      key: building.id,
+      title: building.name,
+      detail: building.description,
+      icon: building.category,
+      pick: () => onPickBuilding(building.id),
+    })),
+  ];
+  const pick = (item: Item) => {
+    close();
+    item.pick();
+  };
+
+  const onKey = (event: { nativeEvent: { key: string }; preventDefault?: () => void }) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.nativeEvent.key];
+    if (!step || !items.length) return;
+    event.preventDefault?.();
+    setActive((current) => (current + step + items.length) % items.length);
   };
 
   return (
-    <View>
-      <View style={styles.searchRow}>
-        <View style={[styles.pill, overlaySurface(theme)]}>
-          <Icon name="search" color={theme.textSecondary} size={18} />
-          <TextInput
-            // 16 px keeps iOS Safari from zooming the page in on focus.
-            style={[styles.input, { color: theme.text }]}
-            placeholder="Search"
-            placeholderTextColor={theme.textSecondary}
-            value={query}
-            onChangeText={change}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="off"
-            returnKeyType="search"
-            accessibilityLabel="Search buildings, rooms and restrooms"
-          />
-          {query ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={done} hitSlop={8}>
-              <Icon name="close" color={theme.textSecondary} size={18} />
-            </Pressable>
-          ) : null}
-        </View>
-        <OverlayChip
-          accessibilityLabel={infoOpen ? 'Close what you can search for' : 'What can I search for?'}
-          onPress={() => {
-            Keyboard.dismiss();
-            setInfoOpen((open) => !open);
+    <View ref={root} style={styles.root}>
+      <View {...FIELD_PILL} style={[styles.pill, overlaySurface(theme)]}>
+        <Icon name="search" color={theme.textSecondary} size={20} />
+        <TextInput
+          ref={input}
+          // 16 px keeps iOS Safari from zooming the page in on focus.
+          style={[styles.input, { color: theme.text }]}
+          placeholder="Search buildings and rooms"
+          placeholderTextColor={theme.textSecondary}
+          value={query}
+          onChangeText={(text) => {
+            setOpen(true);
+            change(text);
           }}
-          style={styles.infoButton}>
-          <Icon name={infoOpen ? 'close' : 'info'} color={theme.text} size={22} />
-        </OverlayChip>
+          onFocus={() => setOpen(true)}
+          onKeyPress={onKey}
+          onSubmitEditing={() => items[active] && typed && pick(items[active])}
+          submitBehavior="submit"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="off"
+          returnKeyType="search"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls="map-search-results"
+          aria-activedescendant={open && items[active] ? `map-search-${items[active].key}` : undefined}
+          accessibilityLabel="Search buildings, rooms and restrooms"
+        />
+        {open || query ? (
+          <IconButton icon="close" label={query ? 'Clear search' : 'Close search'} kind="filled" size={28} onPress={close} />
+        ) : wide ? (
+          <View aria-hidden style={[styles.key, { borderColor: theme.border }]}>
+            <ThemedText type="caption" themeColor="textSecondary">
+              /
+            </ThemedText>
+          </View>
+        ) : null}
       </View>
 
-      {infoOpen && !query ? (
-        // Grows out of the ⓘ button (top right).
-        <PopIn origin="right top">
+      {open ? (
+        <PopIn origin="top">
           <View style={[styles.results, overlaySurface(theme)]}>
-            <View style={styles.row}>
-              <ThemedText type="smallBold">Search for</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                A building by name, code or nickname (Nedderman Hall, NH, Planetarium)
-              </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                A room by building code and number (NH 340)
-              </ThemedText>
-            </View>
-            <ThemedText type="smallBold" style={styles.row}>
-              Find the nearest
-            </ThemedText>
-            {AVAILABLE_LIST.map((amenity) => (
-              <Pressable
-                {...HOVER_FILL}
-                key={amenity.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Nearest ${amenity.label.toLowerCase()}`}
-                onPress={() => {
-                  setInfoOpen(false);
-                  onPickAmenity(amenity.id);
-                }}
-                style={styles.itemRow}>
-                <View style={styles.badge}>
-                  <ThemedText style={styles.badgeText}>{amenity.glyph}</ThemedText>
+            <ScrollView
+              nativeID="map-search-results"
+              {...LISTBOX}
+              aria-label="Results"
+              keyboardShouldPersistTaps="handled"
+              // Clear of a phone's keyboard, which covers a little under half the screen.
+              style={{ maxHeight: wide ? height * 0.7 : height * 0.42 }}
+              contentContainerStyle={styles.list}>
+              {typed ? null : (
+                <ThemedText type="smallBold" themeColor="textSecondary" style={styles.note}>
+                  Find the nearest
+                </ThemedText>
+              )}
+              <View style={!typed && styles.grid}>
+                {items.map((item, index) => (
+                  <Result
+                    key={item.key}
+                    item={item}
+                    compact={!typed}
+                    active={wide && index === active}
+                    onHover={() => setActive(index)}
+                    onPress={() => pick(item)}
+                  />
+                ))}
+              </View>
+              {missing.map((amenity) => (
+                <ThemedText key={amenity.id} type="small" themeColor="textSecondary" style={styles.note}>
+                  No {amenity.plural} are on the indoor maps yet.
+                </ThemedText>
+              ))}
+              {typed && items.length === 0 && missing.length === 0 ? (
+                <View style={styles.nothing}>
+                  <ThemedText type="label">No match for “{typed}”</ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Try a building’s name or code (NH), or a room like NH 340.
+                  </ThemedText>
                 </View>
-                <ThemedText type="small">{amenity.label}</ThemedText>
-              </Pressable>
-            ))}
+              ) : null}
+            </ScrollView>
           </View>
         </PopIn>
-      ) : null}
-
-      {query.trim() ? (
-        <View style={[styles.results, overlaySurface(theme)]}>
-          {room ? (
-            <Result
-              icon={room.building.category}
-              title={`Route to ${room.building.abbreviation ?? room.building.name} ${room.room}`}
-              detail={room.building.name}
-              onPress={() => {
-                done();
-                onPickRoom(room.building.id, room.room);
-              }}
-            />
-          ) : null}
-          {found.map((amenity) => (
-            <Result
-              key={amenity.id}
-              icon="misc"
-              title={`Nearest ${amenity.label.toLowerCase()}`}
-              detail="From your starting point"
-              onPress={() => {
-                done();
-                onPickAmenity(amenity.id);
-              }}
-            />
-          ))}
-          {missing.map((amenity) => (
-            <ThemedText key={amenity.id} type="small" themeColor="textSecondary" style={styles.row}>
-              No {amenity.plural} are on the indoor maps yet.
-            </ThemedText>
-          ))}
-          {results.map((building) => (
-            <Result
-              key={building.id}
-              icon={building.category}
-              title={building.name}
-              detail={building.description}
-              onPress={() => {
-                done();
-                onPickBuilding(building.id);
-              }}
-            />
-          ))}
-          {!room && results.length === 0 && amenities.length === 0 ? (
-            <ThemedText type="small" themeColor="textSecondary" style={styles.row}>
-              No building by that name
-            </ThemedText>
-          ) : null}
-        </View>
       ) : null}
     </View>
   );
 }
 
-/** A result row, led by its kind's icon in the kind's color (a building's category, or a pin). */
-function Result({ title, detail, icon, onPress }: { title: string; detail?: string; icon: IconName; onPress: () => void }) {
+/** A result, led by its kind's icon in the kind's color, or by an amenity's badge as the map draws it. */
+function Result({ item, compact, active, onHover, onPress }: { item: Item; compact: boolean; active: boolean; onHover: () => void; onPress: () => void }) {
   const theme = useTheme();
   const categoryColors = useCategoryColors();
-  const color = icon in categoryColors && icon !== 'misc' ? categoryColors[icon as keyof typeof categoryColors] : theme.textSecondary;
+  const { icon } = item;
+  const color = icon in categoryColors && icon !== 'misc' ? categoryColors[icon as keyof typeof categoryColors] : theme.primary;
   return (
-    <Pressable {...HOVER_FILL} accessibilityRole="button" onPress={onPress} style={[styles.row, styles.resultRow]}>
-      <Icon name={icon} color={color} size={20} />
-      <View style={styles.resultText}>
-        <ThemedText type="smallBold" numberOfLines={1}>
-          {title}
+    <Pressable
+      {...HOVER_FILL}
+      nativeID={`map-search-${item.key}`}
+      role="option"
+      aria-selected={active}
+      accessibilityLabel={compact ? `Nearest ${item.title.toLowerCase()}` : undefined}
+      onHoverIn={onHover}
+      onPress={onPress}
+      style={[styles.row, compact && styles.half, active && { backgroundColor: theme.backgroundElement }]}>
+      {item.glyph ? (
+        <View style={styles.badge}>
+          <ThemedText style={styles.badgeText}>{item.glyph}</ThemedText>
+        </View>
+      ) : (
+        <Icon name={icon} color={color} size={22} />
+      )}
+      <View style={styles.words}>
+        <ThemedText type={compact ? 'smallBold' : 'label'} numberOfLines={compact ? 2 : 1} style={compact && styles.plain}>
+          {item.title}
         </ThemedText>
-        {detail ? (
+        {item.detail ? (
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {detail}
+            {item.detail}
           </ThemedText>
         ) : null}
       </View>
@@ -202,32 +259,43 @@ function Result({ title, detail, icon, onPress }: { title: string; detail?: stri
 }
 
 const styles = StyleSheet.create({
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  infoButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 0, borderRadius: 22 },
-  itemRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one + 2 },
+  root: { alignSelf: 'stretch', zIndex: 2 },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two + 2,
+    minHeight: 48,
+    paddingLeft: Spacing.three,
+    paddingRight: Spacing.two + 2,
+    borderRadius: Radius.pill,
+  },
+  input: { flex: 1, minWidth: 0, fontSize: 16, paddingVertical: Spacing.two + 2 },
+  // The key that jumps here.
+  key: { minWidth: 24, height: 24, borderWidth: 1, borderRadius: 6, alignItems: 'center', justifyContent: 'center', marginRight: Spacing.one },
+  results: { marginTop: Spacing.two, borderRadius: Radius.panel, overflow: 'hidden' },
+  list: { padding: Spacing.two },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three - 4,
+    minHeight: 56,
+    paddingHorizontal: Spacing.two + 2,
+    paddingVertical: Spacing.two,
+    borderRadius: Radius.control,
+  },
+  half: { width: '50%', minHeight: TOUCH_TARGET + 4 },
+  words: { flex: 1, minWidth: 0 },
+  plain: { fontWeight: 500, lineHeight: 18 },
+  note: { paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.two },
+  nothing: { padding: Spacing.three, gap: Spacing.one },
   badge: {
-    minWidth: 24,
-    height: 24,
-    borderRadius: 12,
-    paddingHorizontal: 4,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: AMENITY_BADGE_COLOR,
   },
   badgeText: { color: AMENITY_BADGE_TEXT, fontSize: 11, lineHeight: 14, fontWeight: '700' },
-  pill: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: 20,
-  },
-  // No browser focus ring: the pill is the field, and the caret shows it's focused. Browsers draw an
-  // "auto" ring at any width, so the style has to be none (react-native-web passes it; RN's types lack it).
-  input: { flex: 1, fontSize: 16, paddingVertical: Spacing.two + 2 },
-  results: { marginTop: Spacing.two, borderRadius: 16, paddingVertical: Spacing.one },
-  row: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
-  resultRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  resultText: { flex: 1 },
 });

@@ -28,6 +28,10 @@ import {
   LOT_LABELS_BY_NAME,
   LOT_LABELS_BY_WAY,
 } from '../../src/data/map-labels.ts';
+import { CLOSURES } from '../../src/data/closures.ts';
+import { MAP_DOORS } from '../../src/data/map-doors.ts';
+import { CLOSED_LOT_IDS, GARAGE_LOT_IDS, PATH_BARRIERS, QUIET_STREETS } from '../../src/data/path-barriers.ts';
+import { GONE_PATHS, TRACED_PATHS } from '../../src/data/traced-paths.ts';
 import { distanceMeters } from '../../src/routing/geo.ts';
 import type { Coordinate, IndoorFloorPlan, PoiCategory } from '../../src/types/map.ts';
 import {
@@ -53,6 +57,9 @@ import {
   parseIndoorEdits,
   type IndoorEdits,
 } from '../indoor/indoor.ts';
+import { joinPaths } from './join.ts';
+import { addTraced } from './traced.ts';
+import { WALKWAY_SIMPLIFY_METERS, walkwaysFile } from './walkways-file.ts';
 import {
   NODE_ID_PREFIX,
   buildWalkwayGraph,
@@ -95,12 +102,6 @@ const SIMPLIFY_METERS = 1.2;
  * drops points that are on a straight line.
  */
 const TRACED_SIMPLIFY_METERS = 0.15;
-/**
- * Walkway edge shapes are only ever drawn, never measured against -- edge length is summed
- * before thinning -- so they tolerate a coarser pass. At campus zoom this is well under a
- * pixel, and it is what keeps the generated graph a sane size for Metro to parse.
- */
-const WALKWAY_SIMPLIFY_METERS = 2.5;
 /**
  * How far past the campus edge the routing graph reaches. It must be at least
  * NEARBY_APARTMENT_METERS: anything offered as a start point has to be able to reach the
@@ -348,6 +349,10 @@ async function main() {
   // Every coordinate that ends up drawn, so the map's bounding box covers all of it. Deriving
   // the box from the campus outline alone would clip the apartments just past the edge.
   const drawn: Coordinate[] = [];
+  // What the paths are joined around and across (join.ts): walls, and open parking lots.
+  const solids: Coordinate[][] = [];
+  const outlinesByPoi = new Map<string, Coordinate[][]>();
+  const openLots: Coordinate[][] = [];
   // Drawn places past the campus edge that someone chose by hand. The walkway graph has to
   // reach them too, or they would be drawn but impossible to route to.
   const offCampusAnchors: Coordinate[] = [];
@@ -457,6 +462,8 @@ async function main() {
       mapOutlines.push(`${group.name} (${id}): ${group.footprints.length} outline(s) replaced by ${mapRings.length} piece(s)`);
     }
     for (const outline of footprints) drawn.push(...outline);
+    solids.push(...footprints);
+    outlinesByPoi.set(id, footprints);
     destinations.push({ label: `${group.name} (${id})`, coordinate });
     if (!group.abbreviation) unlabeledBuildings.push(`${group.name} (${group.sources.join(', ')})`);
 
@@ -546,6 +553,8 @@ async function main() {
   const lots = lotGroups.groups.map((group) => {
     const id = uniqueId(group.idBase, takenLotIds);
     for (const outline of group.footprints) drawn.push(...outline);
+    if (GARAGE_LOT_IDS.includes(id)) solids.push(...group.footprints);
+    if (!CLOSED_LOT_IDS.includes(id)) openLots.push(...group.footprints);
     destinations.push({ label: `${group.label || 'unlabeled lot'} (${id})`, coordinate: group.coordinate });
     const lotLabelAt = labelPoint(group.footprints);
     return [
@@ -609,7 +618,7 @@ async function main() {
   const rawGraph = buildWalkwayGraph([...walkwayWays, ...tracedWays, ...entrances.ways], nearbyCoordinates);
   const trimmed = largestComponent(rawGraph);
   const { droppedComponents, droppedNodeCount } = trimmed;
-  const { graph, originalNodeIds } = compactIds(trimmed.graph);
+  const { graph: compacted, originalNodeIds } = compactIds(trimmed.graph);
 
   // ---- indoor graph ----
   const shortIdOf = new Map([...originalNodeIds].map(([shortId, original]) => [original, shortId]));
@@ -632,6 +641,27 @@ async function main() {
     const poiId = poiIdByKey.get(entrance.building);
     if (nodeId && poiId) entranceOf.set(nodeId, poiId);
   }
+  // OSM's lines often stop just short of each other, and nothing in it says a lot can be walked across.
+  // Nor does it have every walkway: the ones kept by hand go in first.
+  const seams = CLOSURES.map((closure) => closure.area);
+  const byHand = addTraced({ ...compacted, paths: TRACED_PATHS.map((path) => path.line), gone: GONE_PATHS.map((path) => path.points), doors: MAP_DOORS, seams });
+  for (const [id, poiId] of byHand.entranceOf) entranceOf.set(id, poiId);
+  const withDoors = new Set(entranceOf.values());
+  const graph = joinPaths({
+    nodes: byHand.nodes,
+    edges: byHand.edges,
+    doorless: [...outlinesByPoi].filter(([id]) => !withDoors.has(id)).map(([id, outlines]) => ({ id, outlines })),
+    doorIds: new Set([...entranceNodeIds.values(), ...byHand.entranceOf.keys()]),
+    solids,
+    lots: openLots,
+    quiet: roads.filter((way) => QUIET_STREETS.includes(way.tags?.name ?? '')).map((way) => (way.geometry ?? []).map(toCoordinate)),
+    barriers: [
+      ...roads.map((way) => (way.geometry ?? []).map(toCoordinate)),
+      ...traced.streets.map((street) => street.path),
+      ...PATH_BARRIERS.map((barrier) => barrier.line),
+      ...seams.map((area) => [...area, area[0]]),
+    ],
+  });
   const indoorRaw = buildIndoorGraph(indoorEdits, poiIdByKey, entranceNodeIds);
   // Indoor pieces no entrance reaches could never be routed to; drop them like any island.
   const reachable = largestComponent({
@@ -765,30 +795,7 @@ async function main() {
       `\n};\n`
   );
 
-  const nodeLines = graph.nodes.map((node) => {
-    const door = entranceOf.get(node.id);
-    return `  { id: '${node.id}', coordinate: ${fmtCoordinate(node.coordinate)}${door ? `, entranceOf: '${door}'` : ''} },`;
-  });
-  // One line per edge: there are thousands, and the vertical form triples the file for no
-  // added clarity -- these are generated rows, not code anyone reads top to bottom.
-  const edgeLines = graph.edges.map((edge) => {
-    const head =
-      `  { id: '${edge.id}', fromNodeId: '${edge.fromNodeId}', toNodeId: '${edge.toNodeId}', ` +
-      `distanceMeters: ${Math.round(edge.distanceMeters * 100) / 100}, walkable: true`;
-    // A two-point path is just the two node coordinates, which the reader already has.
-    const shape = simplifyPath(edge.path, WALKWAY_SIMPLIFY_METERS);
-    if (shape.length <= 2) return `${head} },`;
-    return `${head}, path: [${shape.map(fmtCoordinate).join(', ')}] },`;
-  });
-
-  await writeFile(
-    path.join(DATA_DIR, 'campus-walkways.ts'),
-    `import type { MapEdge, MapNode } from '@/types/map';\n\n${BANNER}\n` +
-      `/**\n * The walkable outdoor graph. Only junctions are nodes: a run of shape points between two\n` +
-      ` * junctions collapses into one edge, with the shape kept on \`edge.path\` for drawing.\n */\n` +
-      `export const WALKWAY_NODES: MapNode[] = [\n${nodeLines.join('\n')}\n];\n\n` +
-      `export const WALKWAY_EDGES: MapEdge[] = [\n${edgeLines.join('\n')}\n];\n`
-  );
+  await writeFile(path.join(DATA_DIR, 'campus-walkways.ts'), walkwaysFile(graph, entranceOf));
 
   // ---- extent ----
   // OSM streets are left out: they are clipped to this box below, so they run off the map's edge.
@@ -887,7 +894,7 @@ async function main() {
     }),
     lots: digitizerLots,
     streets: digitizerStreets,
-    walkways: graph.edges.map((edge) => simplifyPath(edge.path, WALKWAY_SIMPLIFY_METERS).map(round6Point)),
+    walkways: graph.edges.filter((edge) => !edge.area || edge.path.length > 2).map((edge) => simplifyPath(edge.path, WALKWAY_SIMPLIFY_METERS).map(round6Point)),
     walkwaySnapMeters: WALKWAY_SNAP_METERS,
     parkingLotIds: Object.values(PARKING_LOT_IDS),
     edits,
@@ -907,6 +914,11 @@ async function main() {
   report.push(`streets written   : ${streets.length}`);
   report.push(`walkway nodes     : ${graph.nodes.length} (from ${rawGraph.nodes.length} before trimming)`);
   report.push(`walkway edges     : ${graph.edges.length}`);
+  report.push(
+    `paths by hand     : ${byHand.added} added, ${byHand.known.length} now in OpenStreetMap too` +
+      (byHand.known.length ? ` (${[...new Set(byHand.known.map((i) => TRACED_PATHS[i].what))].join('; ')})` : '')
+  );
+  report.push(`paths joined      : ${graph.gaps} gaps, ${graph.crossings} parking-lot crossings, ${graph.doors} door links`);
   report.push(`dropped islands   : ${droppedComponents} components, ${droppedNodeCount} nodes`);
   report.push(
     `from map-edits    : ${Object.keys(edits.osm.buildings).length} building edit(s), ` +

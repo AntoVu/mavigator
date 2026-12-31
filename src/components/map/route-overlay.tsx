@@ -1,14 +1,7 @@
 import { Circle, G, Path, Polyline } from 'react-native-svg';
 
-import {
-  ROUTE_CASING_WIDTH,
-  ROUTE_COLORS,
-  ROUTE_LINE_WIDTH,
-  ROUTE_MARKER_RADIUS,
-} from '@/constants/routing';
+import { ROUTE_COLORS } from '@/constants/routing';
 import { useTheme } from '@/hooks/use-theme';
-
-const CAMPUS_SIZES = { line: ROUTE_LINE_WIDTH, casing: ROUTE_CASING_WIDTH, marker: ROUTE_MARKER_RADIUS };
 
 type Point = { x: number; y: number };
 
@@ -20,8 +13,8 @@ type RouteOverlayProps = {
    * that floor). The rest of the route is then drawn faded, so it still reads as one walk.
    */
   solidPieces?: Point[][];
-  /** Line, casing and end-marker sizes in viewBox units; the campus map's when left out. */
-  sizes?: { line: number; casing: number; marker: number };
+  /** Line, casing and end-marker sizes in viewBox units. */
+  sizes: { line: number; casing: number; marker: number };
   /** Whether to mark each end; the indoor map hides an end that is on another floor. */
   showStart?: boolean;
   showDestination?: boolean;
@@ -37,7 +30,7 @@ type RouteOverlayProps = {
 export function RouteOverlay({
   points,
   solidPieces,
-  sizes = CAMPUS_SIZES,
+  sizes,
   showStart = true,
   showDestination = true,
 }: RouteOverlayProps) {

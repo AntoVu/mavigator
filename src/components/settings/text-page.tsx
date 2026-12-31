@@ -1,9 +1,8 @@
 import { Stack } from 'expo-router';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { Page } from '@/components/ui/page';
 import { Spacing } from '@/constants/theme';
 import { HOVER_TEXT } from '@/components/ui/ripple';
 
@@ -17,41 +16,33 @@ export type TextSection = { title: string; lines: string[] };
 /** A scrolling page of headed paragraphs ending with the contact email (Settings > About > Privacy, Terms). */
 export function TextPage({ title, intro, sections }: { title: string; intro: string; sections: TextSection[] }) {
   return (
-    <ThemedView style={styles.container}>
+    <Page>
       <Stack.Screen options={{ headerShown: true, title }} />
-      <SafeAreaView style={styles.container} edges={['bottom']}>
-        <ScrollView contentContainerStyle={styles.content}>
-          <ThemedText type="small" themeColor="textSecondary">
-            {intro} Last updated {LEGAL_UPDATED}.
-          </ThemedText>
-          {sections.map((section) => (
-            <View key={section.title} style={styles.section}>
-              <ThemedText type="smallBold">{section.title}</ThemedText>
-              {section.lines.map((line) => (
-                <ThemedText key={line} type="small" themeColor="textSecondary">
-                  {line}
-                </ThemedText>
-              ))}
-            </View>
+      <ThemedText themeColor="textSecondary" style={styles.section}>
+        {intro} Last updated {LEGAL_UPDATED}.
+      </ThemedText>
+      {sections.map((section) => (
+        <View key={section.title} style={styles.section}>
+          <ThemedText type="label">{section.title}</ThemedText>
+          {section.lines.map((line) => (
+            <ThemedText key={line} type="small" themeColor="textSecondary">
+              {line}
+            </ThemedText>
           ))}
-          <View style={styles.section}>
-            <ThemedText type="smallBold">Contact</ThemedText>
-            <Pressable
-              {...HOVER_TEXT}
-              accessibilityRole="link"
-              accessibilityLabel={`Email ${CONTACT_EMAIL}`}
-              onPress={() => void Linking.openURL(`mailto:${CONTACT_EMAIL}`)}>
-              <ThemedText type="linkPrimary">{CONTACT_EMAIL}</ThemedText>
-            </Pressable>
-          </View>
-        </ScrollView>
-      </SafeAreaView>
-    </ThemedView>
+        </View>
+      ))}
+      <View style={styles.section}>
+        <ThemedText type="label">Contact</ThemedText>
+        <Pressable
+          {...HOVER_TEXT}
+          accessibilityRole="link"
+          accessibilityLabel={`Email ${CONTACT_EMAIL}`}
+          onPress={() => void Linking.openURL(`mailto:${CONTACT_EMAIL}`)}>
+          <ThemedText type="linkPrimary">{CONTACT_EMAIL}</ThemedText>
+        </Pressable>
+      </View>
+    </Page>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { paddingHorizontal: Spacing.four, paddingTop: Spacing.three, paddingBottom: Spacing.five, gap: Spacing.four },
-  section: { gap: Spacing.one },
-});
+const styles = StyleSheet.create({ section: { gap: Spacing.one, paddingHorizontal: Spacing.two } });

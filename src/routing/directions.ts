@@ -9,8 +9,14 @@ import type { Coordinate, MapNode } from '@/types/map';
  * Distances stay in meters on each step, not in the text, so the screen formats them in
  * whatever unit the user picked.
  */
-/** `level` is the floor the step starts on, undefined outdoors. */
-export type DirectionStep = { text: string; distanceMeters: number; level?: string };
+export type DirectionStep = {
+  text: string;
+  distanceMeters: number;
+  /** The floor the step starts on, undefined outdoors. */
+  level?: string;
+  /** Which point of the path the step starts at (remainingDirections). */
+  fromPoint?: number;
+};
 
 export type DirectionOptions = {
   /** Said in the last step, "Arrive at <destinationName>". */
@@ -38,7 +44,7 @@ const SLIGHT_DEGREES = 60;
 /** Past this the path doubles back. */
 const U_TURN_DEGREES = 150;
 
-type Point = { x: number; y: number };
+type Point = { x: number; y: number; index: number };
 
 const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
 
@@ -49,9 +55,10 @@ export function routeDirections(path: Coordinate[], options: DirectionOptions = 
   // Flat meters around the start, the same equirectangular model geo.ts uses.
   const metersX = metersPerDegreeLongitude(path[0].lat);
   const metersY = metersPerDegreeLatitude();
-  const points = path.map((c) => ({
+  const points = path.map((c, index) => ({
     x: (c.lng - path[0].lng) * metersX,
     y: (c.lat - path[0].lat) * metersY,
+    index,
   }));
   // Undefined is outdoors. Indoor points are always nodes: indoor edges are straight lines.
   const levels = path.map((_, i) => pathNodes[i]?.level);
@@ -76,10 +83,10 @@ export function routeDirections(path: Coordinate[], options: DirectionOptions = 
     }
     const text =
       heading === null
-        ? `Head ${COMPASS[Math.round(((bearing + 360) % 360) / 45) % 8]}`
+        ? headText(bearing)
         : turnText(((bearing - heading + 540) % 360) - 180);
     if (text) {
-      steps.push({ text, distanceMeters: length, level });
+      steps.push({ text, distanceMeters: length, level, fromPoint: from.index });
       climb = null;
     } else {
       steps[steps.length - 1].distanceMeters += length;
@@ -126,20 +133,20 @@ export function routeDirections(path: Coordinate[], options: DirectionOptions = 
     const crossed = intoRoom(i);
     if (crossed) {
       level = to;
-      steps.push({ text: `Go through Room ${crossed}`, distanceMeters: 0, level });
+      steps.push({ text: `Go through Room ${crossed}`, distanceMeters: 0, level, fromPoint: i - 1 });
       throughDoorway(points[i - 1], points[i]);
       lastCrossing = i;
     } else if (intoBuilding(i)) {
       const poiId = pathNodes[i]!.poiId;
       level = to;
-      steps.push({ text: `Go into ${(poiId && buildingName?.(poiId)) || 'the next building'}`, distanceMeters: 0, level });
+      steps.push({ text: `Go into ${(poiId && buildingName?.(poiId)) || 'the next building'}`, distanceMeters: 0, level, fromPoint: i - 1 });
       throughDoorway(points[i - 1], points[i]);
       lastCrossing = i;
     } else if (from === undefined || to === undefined) {
       const poiId = pathNodes[from === undefined ? i : i - 1]?.poiId;
       const name = (poiId && buildingName?.(poiId)) || 'the building';
       level = from ?? to;
-      steps.push({ text: from === undefined ? `Enter ${name}` : `Exit ${name}`, distanceMeters: 0, level });
+      steps.push({ text: from === undefined ? `Enter ${name}` : `Exit ${name}`, distanceMeters: 0, level, fromPoint: i - 1 });
       throughDoorway(points[i - 1], points[i]);
     } else {
       const kind = pathNodes[i]?.connector ?? 'stairs';
@@ -147,7 +154,7 @@ export function routeDirections(path: Coordinate[], options: DirectionOptions = 
       const text = `Take the ${kind} ${up ? 'up' : 'down'} to ${to === 'B' ? 'the basement' : `floor ${to}`}`;
       if (climb && climb.kind === kind && climb.up === up) climb.step.text = text;
       else {
-        const step = { text, distanceMeters: 0, level: from };
+        const step = { text, distanceMeters: 0, level: from, fromPoint: i - 1 };
         steps.push(step);
         climb = { step, kind, up };
       }
@@ -170,13 +177,13 @@ export function routeDirections(path: Coordinate[], options: DirectionOptions = 
     if (pathNodes[i]?.room && pathNodes[i]?.room !== room) via = pathNodes[i]?.room;
   }
   if (room && via) {
-    steps.push({ text: `Go through Room ${via} to Room ${room}`, distanceMeters: 0, level });
+    steps.push({ text: `Go through Room ${via} to Room ${room}`, distanceMeters: 0, level, fromPoint: n - 1 });
   } else if (room && n >= 3 && levels[n - 3] === levels[n - 1]) {
     const hallway = bearingOf(points[n - 3], points[n - 2]);
     const spur = bearingOf(points[n - 2], points[n - 1]);
     const turn = ((spur - hallway + 540) % 360) - 180;
     if (Math.abs(turn) >= STRAIGHT_DEGREES && Math.abs(turn) < U_TURN_DEGREES) {
-      steps.push({ text: `Room ${room} is on your ${turn > 0 ? 'right' : 'left'}`, distanceMeters: 0, level });
+      steps.push({ text: `Room ${room} is on your ${turn > 0 ? 'right' : 'left'}`, distanceMeters: 0, level, fromPoint: n - 1 });
     }
   }
 
@@ -184,9 +191,50 @@ export function routeDirections(path: Coordinate[], options: DirectionOptions = 
     text: destinationName ? `Arrive at ${destinationName}` : 'Arrive at your destination',
     distanceMeters: 0,
     level,
+    fromPoint: n - 1,
   });
   return steps;
 }
+
+/** This far into a step its turn is behind you, so it reads "Head west" rather than "Turn left". */
+const TURN_DONE_METERS = 10;
+
+/**
+ * The steps still ahead `alongMeters` into the path they were made from. Steps drop off as they are
+ * finished and the current one counts down; the wording of the rest never changes on the way.
+ */
+export function remainingDirections(steps: DirectionStep[], path: Coordinate[], alongMeters: number): DirectionStep[] {
+  if (alongMeters <= 0 || steps.length === 0) return steps;
+  const metersX = metersPerDegreeLongitude(path[0].lat);
+  const metersY = metersPerDegreeLatitude();
+  const alongAt = [0];
+  for (let i = 1; i < path.length; i++) {
+    alongAt.push(alongAt[i - 1] + Math.hypot((path[i].lng - path[i - 1].lng) * metersX, (path[i].lat - path[i - 1].lat) * metersY));
+  }
+  const startOf = (k: number) => alongAt[steps[k].fromPoint ?? 0];
+  const last = steps.length - 1;
+  let current = 0;
+  while (current < last && startOf(current + 1) <= alongMeters) current++;
+
+  const step = steps[current];
+  const start = startOf(current);
+  if (current === last || step.distanceMeters === 0) return steps.slice(current);
+  const end = startOf(current + 1);
+  const from = path[step.fromPoint ?? 0];
+  const to = path[steps[current + 1].fromPoint ?? 0];
+  const bearing = (Math.atan2((to.lng - from.lng) * metersX, (to.lat - from.lat) * metersY) * 180) / Math.PI;
+  const turned = /^Turn /.test(step.text) && alongMeters - start > TURN_DONE_METERS;
+  return [
+    {
+      ...step,
+      text: turned ? headText(bearing) : step.text,
+      distanceMeters: step.distanceMeters * ((end - alongMeters) / (end - start)),
+    },
+    ...steps.slice(current + 1),
+  ];
+}
+
+const headText = (bearing: number) => `Head ${COMPASS[Math.round(((bearing + 360) % 360) / 45) % 8]}`;
 
 function bearingOf(from: Point, to: Point): number {
   return (Math.atan2(to.x - from.x, to.y - from.y) * 180) / Math.PI;

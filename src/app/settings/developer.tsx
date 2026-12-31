@@ -11,6 +11,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useSchedule } from '@/context/schedule-context';
+import { CONTENT_MAX_WIDTH } from '@/hooks/use-wide-layout';
 import { useHasHydrated } from '@/hooks/use-has-hydrated';
 import { useCampusGraph } from '@/routing/campus-graph';
 import { setClockOffset, useClockOffset } from '@/state/dev-clock';
@@ -74,7 +75,7 @@ function DeveloperTools() {
       <SafeAreaView style={styles.safeArea} edges={['bottom']}>
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.section}>
-            <ThemedText type="subtitle">Clock</ThemedText>
+            <ThemedText type="heading">Clock</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               Moves the app&apos;s time: class status, the next class and parking rules follow it.
             </ThemedText>
@@ -101,7 +102,7 @@ function DeveloperTools() {
           </View>
 
           <View style={styles.section}>
-            <ThemedText type="subtitle">Test class in Nedderman Hall</ThemedText>
+            <ThemedText type="heading">Test class in Nedderman Hall</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               Starts 30 minutes from the app&apos;s time and ends 90 minutes from it, in this room.
             </ThemedText>
@@ -122,7 +123,7 @@ function DeveloperTools() {
           </View>
 
           <View style={styles.section}>
-            <ThemedText type="subtitle">Start inside Nedderman Hall</ThemedText>
+            <ThemedText type="heading">Start inside Nedderman Hall</ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               Makes this room the start point, for room-to-room routes. Picking a start point on a
               route screen replaces it.
@@ -154,7 +155,7 @@ function formatOffset(minutes: number): string {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  safeArea: { flex: 1 },
+  safeArea: { flex: 1, width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' },
   content: { paddingHorizontal: Spacing.four, paddingVertical: Spacing.three, gap: Spacing.four },
   section: { gap: Spacing.two },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },

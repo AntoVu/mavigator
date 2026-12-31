@@ -39,7 +39,7 @@ function texts(tree: renderer.ReactTestRenderer): string {
   return out.join(' ');
 }
 
-const CARD = { title: 'Lot F12', status: 'Not with your pass until 7 PM.', walk: '8 min walk to PHYS 1444 (708 m)' };
+const CARD = { title: 'Lot F12', status: 'Not with your permit until 7 PM.', walk: '8 min walk to PHYS 1444 (708 m)' };
 
 const NEDDERMAN = 'academic-nedderman-hall';
 
@@ -80,9 +80,12 @@ describe('ParkingDrawer', () => {
     act(() => tree!.unmount());
   });
 
-  it('shows the best-lot summary when no lot is tapped', () => {
-    const tree = render();
-    expect(texts(tree)).toContain('Choose your parking pass');
+  it('with no permit, asks for one and opens the picker', () => {
+    const onOpenPermit = jest.fn();
+    const tree = render({ onOpenPermit });
+    expect(texts(tree)).toContain('Where can you park?');
+    act(() => tree.root.findAllByProps({ accessibilityRole: 'button', accessibilityLabel: 'Choose your permit' })[0].props.onPress());
+    expect(onOpenPermit).toHaveBeenCalledTimes(1);
     expect(texts(tree)).not.toContain('Show best lots');
     act(() => tree.unmount());
   });
@@ -93,7 +96,7 @@ describe('ParkingDrawer', () => {
     expect(shown).toContain('Lot F12');
     expect(shown).toContain(CARD.status);
     expect(shown).toContain(CARD.walk);
-    expect(shown).not.toContain('Choose your parking pass');
+    expect(shown).not.toContain('Where can you park?');
     act(() => tree.unmount());
   });
 
@@ -110,7 +113,7 @@ describe('ParkingDrawer', () => {
   it('"Show best lots" clears the tapped lot', () => {
     const onClearLot = jest.fn();
     const tree = render({ lotCard: CARD, onClearLot });
-    const clear = tree.root.findByProps({ accessibilityRole: 'button', onPress: onClearLot });
+    const clear = tree.root.findAllByProps({ accessibilityRole: 'button', onPress: onClearLot })[0];
     act(() => clear.props.onPress());
     expect(onClearLot).toHaveBeenCalledTimes(1);
     act(() => tree.unmount());

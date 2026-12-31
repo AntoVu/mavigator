@@ -1,62 +1,70 @@
-import { Pressable, StyleSheet } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { Icon, type IconName } from '@/components/ui/icon';
+import { HOVER_FILL } from '@/components/ui/ripple';
 import { Spacing } from '@/constants/theme';
-import { RIPPLE } from '@/components/ui/ripple';
 import { useTheme } from '@/hooks/use-theme';
+
+/** Where a row's words start when it has an icon: what ListGroup's hairlines line up with. */
+export const ICON_ROW_INSET = Spacing.three + 22 + Spacing.three - 4;
 
 type SettingsMenuItemProps = {
   label: string;
+  icon?: IconName;
   onPress: () => void;
-  disabled?: boolean;
   /** Red text, for a row that deletes something. */
   danger?: boolean;
-  /** The current choice, shown in gray before the chevron (e.g. "System" on Theme). */
+  /** The current choice, shown in gray before the chevron (e.g. the parking pass). */
   value?: string;
 };
 
-// disabled=true renders a dimmed, non-interactive row rather than faking a
-// destination screen — the wireframe names these but nothing behind them is
-// built yet (Iteration 2+), and a dead-end "coming soon" page isn't clearer
-// than an honestly-disabled row.
-export function SettingsMenuItem({ label, onPress, disabled, danger, value }: SettingsMenuItemProps) {
+/** A row that opens something. Goes in a ListGroup. */
+export function SettingsMenuItem({ label, icon, onPress, danger, value }: SettingsMenuItemProps) {
   const theme = useTheme();
   return (
-    <Pressable {...RIPPLE} accessibilityRole="button" onPress={onPress} disabled={disabled} style={[styles.button, disabled && styles.disabled]}>
-      <ThemedView type="backgroundElement" style={styles.row}>
-        <ThemedText style={styles.label} themeColor={disabled ? 'textSecondary' : danger ? 'danger' : 'text'}>
-          {label}
+    <Pressable {...HOVER_FILL} accessibilityRole="button" accessibilityLabel={value ? `${label}: ${value}` : label} onPress={onPress} style={styles.row}>
+      {icon ? <Icon name={icon} color={danger ? theme.danger : theme.textSecondary} size={22} /> : null}
+      <ThemedText type="label" style={styles.label} themeColor={danger ? 'danger' : 'text'}>
+        {label}
+      </ThemedText>
+      {value ? (
+        <ThemedText themeColor="textSecondary" numberOfLines={1} style={styles.value}>
+          {value}
         </ThemedText>
-        {value ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            {value}
-          </ThemedText>
-        ) : null}
-        {danger ? null : (
-          <Svg width={16} height={16} viewBox="0 0 24 24" aria-hidden>
-            <Path d="M9 6l6 6-6 6" stroke={theme.textSecondary} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          </Svg>
-        )}
-      </ThemedView>
+      ) : null}
+      {danger ? null : <Icon name="chevronRight" color={theme.textSecondary} size={18} />}
     </Pressable>
   );
 }
 
+/** A setting with few enough choices to show them all: they sit in the row (under the name on a phone). */
+export function SettingsChoice({ label, icon, stacked, children }: { label: string; icon: IconName; stacked: boolean; children: ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.row, stacked && styles.stacked]}>
+      <View style={[styles.name, !stacked && styles.grow]}>
+        <Icon name={icon} color={theme.textSecondary} size={22} />
+        <ThemedText type="label">{label}</ThemedText>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  // The row's rounding, so the press ripple has the same corners.
-  button: { borderRadius: 12 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
-    paddingVertical: Spacing.three,
+    gap: Spacing.three - 4,
+    minHeight: 52,
+    paddingVertical: Spacing.two + 2,
     paddingHorizontal: Spacing.three,
-    borderRadius: 12,
   },
-  label: { flex: 1, fontWeight: 500 },
-  disabled: {
-    opacity: 0.6,
-  },
+  stacked: { flexDirection: 'column', alignItems: 'stretch' },
+  name: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three - 4 },
+  grow: { flex: 1 },
+  label: { flexGrow: 1 },
+  value: { flexShrink: 1 },
 });

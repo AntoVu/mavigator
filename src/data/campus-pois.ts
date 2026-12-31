@@ -2559,7 +2559,7 @@ export const CAMPUS_POIS: PointOfInterest[] = [
     name: 'Civil Engineering Laboratory Building',
     category: 'academic',
     abbreviation: 'CELB',
-    coordinate: { lat: 32.727625, lng: -97.125579 },
+    coordinate: { lat: 32.727626, lng: -97.125579 },
     footprints: [
       [
         { lat: 32.727405, lng: -97.125739 },
@@ -2570,6 +2570,7 @@ export const CAMPUS_POIS: PointOfInterest[] = [
         { lat: 32.727824, lng: -97.1259 },
         { lat: 32.727819, lng: -97.125276 },
         { lat: 32.727401, lng: -97.125281 },
+        { lat: 32.727405, lng: -97.125739 },
       ],
     ],
   },

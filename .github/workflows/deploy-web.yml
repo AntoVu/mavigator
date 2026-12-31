@@ -6,6 +6,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      clean:
+        description: Ignore the saved caches and build everything from scratch
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,14 +29,36 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - id: node
+        uses: actions/setup-node@v5
         with:
           node-version: lts/*
-          cache: npm
-      - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npm test
-      - run: npx expo export --platform web
+          # The installed packages are cached below instead of npm's downloads, which still need installing.
+          package-manager-cache: false
+
+      - id: packages
+        if: ${{ !inputs.clean }}
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: packages-${{ runner.os }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.packages.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund
+
+      # What Metro, Jest and TypeScript worked out last time. They check it against the files themselves, so
+      # the newest one there is will do; only what a push changed is done again.
+      - if: ${{ !inputs.clean }}
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: build-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'tools/**', 'public/**', 'assets/**', '*.js', '*.json') }}
+          restore-keys: |
+            build-${{ hashFiles('package-lock.json') }}-
+            build-
+
+      - name: Type check, test and build
+        run: bash tools/deploy.sh
+
       # Pages can't map /schedule/route/<id> to the exported [classId].html, so Pages serves this
       # for any unknown path; it hydrates cleanly on a class route, the only dynamic one.
       - run: cp "dist/schedule/route/[classId].html" dist/404.html
@@ -40,3 +67,9 @@ jobs:
           path: dist
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          # Asks every second whether the site is live, rather than every five.
+          reporting_interval: 1000
+
+      # Old entries nothing asks for would make the cache grow with every push.
+      - run: find .cache -type f -mtime +14 -delete

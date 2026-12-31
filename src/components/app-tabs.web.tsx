@@ -1,3 +1,4 @@
+import { usePathname, useRouter } from 'expo-router';
 import {
   TabList,
   TabListProps,
@@ -13,6 +14,7 @@ import Svg, { Circle, Path, Polygon } from 'react-native-svg';
 import { TabIcon, type TabIconName } from '@/components/tab-icons';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { withOpacity } from '@/constants/schedule';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useWideLayout } from '@/hooks/use-wide-layout';
@@ -22,21 +24,28 @@ import { useWideLayout } from '@/hooks/use-wide-layout';
 // declared after the slot).
 export default function AppTabs() {
   const wide = useWideLayout();
+  const router = useRouter();
+  const pathname = usePathname();
+  // Pressing the tab you're in goes back to its first screen. After a reload or a shared link that screen isn't
+  // underneath to go back to, so open it.
+  const pressTab = (href: '/map' | '/schedule' | '/parking' | '/settings') => () => {
+    if (pathname.startsWith(`${href}/`) && !router.canDismiss()) router.replace(href);
+  };
   return (
     <Tabs style={[styles.tabs, wide && styles.tabsWide]}>
       <TabSlot style={styles.slot} />
       <TabList asChild>
         <CustomTabList>
-          <TabTrigger name="map" href="/map" asChild>
+          <TabTrigger name="map" href="/map" onPress={pressTab('/map')} asChild>
             <TabButton icon="map">Map</TabButton>
           </TabTrigger>
-          <TabTrigger name="schedule" href="/schedule" asChild>
+          <TabTrigger name="schedule" href="/schedule" onPress={pressTab('/schedule')} asChild>
             <TabButton icon="schedule">Schedule</TabButton>
           </TabTrigger>
-          <TabTrigger name="parking" href="/parking" asChild>
+          <TabTrigger name="parking" href="/parking" onPress={pressTab('/parking')} asChild>
             <TabButton icon="parking">Parking</TabButton>
           </TabTrigger>
-          <TabTrigger name="settings" href="/settings" asChild>
+          <TabTrigger name="settings" href="/settings" onPress={pressTab('/settings')} asChild>
             <TabButton icon="settings">Settings</TabButton>
           </TabTrigger>
         </CustomTabList>
@@ -61,7 +70,8 @@ function TabButton({
       style={({ hovered }: { hovered?: boolean }) => [
         styles.tabButton,
         wide ? styles.railButton : styles.barButton,
-        wide && (isFocused || hovered) && { backgroundColor: theme.backgroundSelected },
+        wide && hovered && !isFocused && { backgroundColor: theme.backgroundElement },
+        wide && isFocused && { backgroundColor: withOpacity(theme.primary, 0.12) },
       ]}>
       <View style={styles.tabIcon}>
         <TabIcon name={icon} color={isFocused ? theme.primary : theme.textSecondary} />
@@ -69,7 +79,7 @@ function TabButton({
       <ThemedText
         type="small"
         themeColor={isFocused ? 'primary' : 'textSecondary'}
-        style={[styles.tabLabel, isFocused && styles.tabLabelFocused]}>
+        style={styles.tabLabel}>
         {children}
       </ThemedText>
     </Pressable>
@@ -163,6 +173,6 @@ const styles = StyleSheet.create({
   tabIcon: {
     marginBottom: Spacing.half,
   },
-  tabLabel: { fontSize: 12, lineHeight: 16, fontWeight: 500 },
-  tabLabelFocused: { fontWeight: 600 },
+  // One weight, focused or not: the color says which, and the words don't change width.
+  tabLabel: { fontSize: 12, lineHeight: 16, fontWeight: 600 },
 });
